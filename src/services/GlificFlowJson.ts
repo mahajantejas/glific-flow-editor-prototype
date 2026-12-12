@@ -4,6 +4,7 @@
 import { makeNode, syncExits, type Flow, type FlowNode } from '../common/FlowModel';
 import { ATTACHMENT_TYPES, DEFS, DURATIONS, FUNCTIONS, OPERATORS, type Rule } from '../common/StepRegistry';
 import type { Assets, Interactive } from '../api/types';
+import { t } from 'i18next';
 
 export type ImportReport = {
   name: string;
@@ -62,7 +63,7 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
     let op = k.type;
     if (!OPERATORS.find((o) => o.id === op)) {
       const to = OP_ALIAS[op] || 'has_phrase';
-      notes.add(`Condition “${op}” is not in the prototype’s list, shown as “${OPERATORS.find((o) => o.id === to)!.plain}”.`);
+      notes.add(t('Condition “{{op}}” is not in the prototype’s list, shown as “{{plain}}”.', { op, plain: OPERATORS.find((o) => o.id === to)!.plain }));
       op = to;
     }
     const rule: Rule = { id: id(), op, value: k.type === 'has_text' ? '.+' : String(k.arguments?.[0] ?? ''), category: cat };
@@ -76,8 +77,8 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
     const options: string[] = j.items ? j.items.flatMap((s: any) => (s.options || []).map((o: any) => o.title)) : (j.options || []).map((o: any) => o.title);
     const body = j.body?.text || (typeof j.body === 'string' ? j.body : '') || j.content?.text || j.content?.caption || '';
     const label = a.name || j.content?.header || j.title || `Interactive message ${add.interactives.length + 1}`;
-    if (j.type === 'location_request_message') notes.add('A location-request interactive message was imported as a saved interactive message.');
-    if (kind === 'List' && options.length > 10) notes.add(`List “${label}” has ${options.length} rows; WhatsApp allows 10.`);
+    if (j.type === 'location_request_message') notes.add(t('A location-request interactive message was imported as a saved interactive message.'));
+    if (kind === 'List' && options.length > 10) notes.add(t('List “{{label}}” has {{n}} rows; WhatsApp allows 10.', { label, n: options.length }));
     const hit = add.interactives.find((i) => i.name === label);
     if (hit) Object.assign(hit, { kind, body, options });
     else add.interactives.push({ name: label, kind, body, options });
@@ -89,11 +90,11 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
     const text = (n: FlowNode) => { i18nSrc.push({ uuid: a.uuid, key: () => `${n.id}.text`, field: 'text' }); return n; };
     switch (a.type) {
       case 'send_msg': {
-        const t = a.templating?.template?.name;
-        if (t && !add.templates.find((x) => x.name === t)) add.templates.push({ name: t, category: 'Utility', language: 'English', status: 'Approved', body: a.text || '(template text is not part of the flow export)', buttons: [], samples: [], langs: [] });
+        const tpl = a.templating?.template?.name;
+        if (tpl && !add.templates.find((x) => x.name === tpl)) add.templates.push({ name: tpl, category: 'Utility', language: 'English', status: 'Approved', body: a.text || '(template text is not part of the flow export)', buttons: [], samples: [], langs: [] });
         const attachments = (a.attachments || []).map((s: string) => { const i = s.indexOf(':'); const kind = s.slice(0, i).toLowerCase(); return { type: ATTACHMENT_TYPES.find((T) => T.toLowerCase().startsWith(kind === 'document' || kind === 'application' ? 'pdf' : kind)) || 'Expression', url: s.slice(i + 1) }; });
-        if ((a.quick_replies || []).length) notes.add('Legacy quick replies on a message were dropped (Glific uses interactive messages instead).');
-        return text(mk('send_msg', { text: a.text || '', attachments, useTemplate: !!t, template: t || '', templateVars: a.templating?.variables || [] }, x, y));
+        if ((a.quick_replies || []).length) notes.add(t('Legacy quick replies on a message were dropped (Glific uses interactive messages instead).'));
+        return text(mk('send_msg', { text: a.text || '', attachments, useTemplate: !!tpl, template: tpl || '', templateVars: a.templating?.variables || [] }, x, y));
       }
       case 'send_interactive_msg': return mk('send_interactive_msg', { interactive: interactive(a), useSaved: true, imported: true }, x, y);
       case 'send_broadcast': return text(mk('send_broadcast', { text: a.text || '', contacts: names(a.contacts).map((n) => have(add.staff, n)), template: a.templating?.template?.name || '' }, x, y));
@@ -113,12 +114,12 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
         const fn = a.method === 'FUNCTION' ? FUNCTIONS.find((f) => f.fn === a.url) : null;
         if (fn) {
           const body = parse(a.body);
-          if (!body) notes.add(`The body of a “${fn.title}” step is not valid JSON, so its fields could not be filled in.`);
+          if (!body) notes.add(t('The body of a “{{title}}” step is not valid JSON, so its fields could not be filled in.', { title: fn.title }));
           const extra = Object.keys(body || {}).filter((k) => !fn.params.find((p) => p.key === k));
-          if (extra.length) notes.add(`“${fn.title}” has fields the prototype does not show: ${extra.join(', ')}.`);
+          if (extra.length) notes.add(t('“{{title}}” has fields the prototype does not show: {{fields}}.', { title: fn.title, fields: extra.join(', ') }));
           return mk(`fn_${fn.fn}`, { ...Object.fromEntries(fn.params.filter((p) => body && body[p.key] !== undefined).map((p) => [`p_${p.key}`, String(body[p.key])])), resultName: a.result_name || 'webhook' }, x, y);
         }
-        if (a.method === 'FUNCTION') notes.add(`Function “${a.url}” has no dedicated step yet, imported as a generic webhook.`);
+        if (a.method === 'FUNCTION') notes.add(t('Function “{{url}}” has no dedicated step yet, imported as a generic webhook.', { url: a.url }));
         return mk('call_webhook', { method: a.method || 'POST', url: a.url || '', resultName: a.result_name || 'webhook', headers: Object.entries(a.headers || {}).map(([k, v]) => ({ k, v })), body: a.body || '' }, x, y);
       }
       case 'link_google_sheet': {
@@ -133,8 +134,8 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
       case 'set_contact_profile': return mk('set_contact_profile', { action: a.profile_type || 'Create Profile', name: typeof a.value === 'object' ? a.value?.name || '' : a.value || '', ptype: typeof a.value === 'object' ? a.value?.type || '' : '' }, x, y);
       case 'wait_for_time': case 'wait_for_result': { const s = +a.delay || 0; return mk(a.type, { days: Math.floor(s / 86400), hours: Math.floor((s % 86400) / 3600), minutes: Math.floor((s % 3600) / 60) }, x, y); }
       case 'call_classifier': return mk('split_by_intent', { classifier: have(add.classifiers, a.classifier?.name), input: a.input || '@input.text' }, x, y);
-      case 'add_input_labels': notes.add('“Add labels” steps were left out (labels are retired in this design).'); return null;
-      default: notes.add(`Action “${a.type}” has no equivalent step and was left out.`); return null;
+      case 'add_input_labels': notes.add(t('“Add labels” steps were left out (labels are retired in this design).')); return null;
+      default: notes.add(t('Action “{{type}}” has no equivalent step and was left out.', { type: a.type })); return null;
     }
   };
 
@@ -176,7 +177,7 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
     }
     if (!chain.length) {
       // nothing usable in this node: keep the path alive with a pass-through note so connections are not lost
-      notes.add('A node with no supported content was replaced by an empty “Save a flow result” step so its connections are kept.');
+      notes.add(t('A node with no supported content was replaced by an empty “Save a flow result” step so its connections are kept.'));
       chain.push(mk('set_run_result', { name: 'imported_placeholder', value: '', category: '' }, x, y));
     }
     chain.forEach((s) => syncExits(s));
@@ -209,8 +210,8 @@ export function fromGlific(raw: any, index: number, base: Assets): Imported {
     if (!lang) { skipped.push(code); continue; }
     for (const src of i18nSrc) { const v = table[src.uuid]?.[src.field]?.[0]; if (v) (i18n[lang] ||= {})[src.key()] = v; }
   }
-  if (skipped.length) notes.add(`Translations for ${skipped.join(', ')} were not loaded (the prototype’s language bar does not list them).`);
-  if (splitNodes) notes.add(`${splitNodes} node${splitNodes > 1 ? 's' : ''} held several actions and became a chain of steps (this design has one action per step).`);
+  if (skipped.length) notes.add(t('Translations for {{codes}} were not loaded (the prototype’s language bar does not list them).', { codes: skipped.join(', ') }));
+  if (splitNodes) notes.add(splitNodes > 1 ? t('{{n}} nodes held several actions and became a chain of steps (this design has one action per step).', { n: splitNodes }) : t('{{n}} node held several actions and became a chain of steps (this design has one action per step).', { n: splitNodes }));
 
   const byType: Record<string, number> = {};
   for (const s of steps) byType[DEFS[s.type].title] = (byType[DEFS[s.type].title] || 0) + 1;

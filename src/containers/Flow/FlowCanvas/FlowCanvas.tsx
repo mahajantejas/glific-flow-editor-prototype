@@ -1,6 +1,7 @@
 // Node-and-wire canvas: palette, traceable connections, minimap, auto-layout, copy/paste and AI ghost nodes.
 import { applyNodeChanges, Background, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, MarkerType, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow, useViewport, type Edge, type EdgeProps, type Node } from '@xyflow/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from 'i18next';
 import { layout } from '../../../common/FlowEngine';
 import { nodeOf, uid, useStore, type FlowNode } from '../../../store/FlowStore';
 import { DEFS, msgType, nextSteps, nodeColor } from '../../../common/StepRegistry';
@@ -38,9 +39,9 @@ export function AiBar({ node }: { node: FlowNode }) {
   return (
     <div className={`flex items-center gap-1.5 rounded-t-[10px] px-2 py-1 text-[11px] font-medium ${k === 'added' ? 'bg-hover text-brand' : k === 'changed' ? 'bg-amber/10 text-amber' : 'bg-red/10 text-red'}`}>
       <Icon name="Sparkles" size={11} />
-      <span className="flex-1">AI {k === 'added' ? 'added this' : k === 'changed' ? 'changed this' : 'suggests removing'}</span>
-      <button className="ai-btn nodrag !py-0" onClick={(e) => { e.stopPropagation(); resolve(node.id, true); }} data-testid="ai-keep">Keep</button>
-      <button className="ai-btn nodrag !py-0" onClick={(e) => { e.stopPropagation(); resolve(node.id, false); }} data-testid="ai-discard">Discard</button>
+      <span className="flex-1">{k === 'added' ? t('AI added this') : k === 'changed' ? t('AI changed this') : t('AI suggests removing')}</span>
+      <button className="ai-btn nodrag !py-0" onClick={(e) => { e.stopPropagation(); resolve(node.id, true); }} data-testid="ai-keep">{t('Keep')}</button>
+      <button className="ai-btn nodrag !py-0" onClick={(e) => { e.stopPropagation(); resolve(node.id, false); }} data-testid="ai-discard">{t('Discard')}</button>
     </div>
   );
 }
@@ -60,11 +61,11 @@ function AddNext({ open, setOpen, after, tip, hint, onPick }: { open: boolean; s
     <>
       <button ref={btn}
         className="nodrag absolute top-full left-1/2 mt-3.5 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border border-brand bg-white text-[14px] leading-none text-brand shadow-sm hover:bg-brand hover:text-white"
-        onClick={(ev) => { ev.stopPropagation(); setOpen(!open); }} data-tip={tip} aria-label="Add the next step" data-testid="add-next"
+        onClick={(ev) => { ev.stopPropagation(); setOpen(!open); }} data-tip={tip} aria-label={t('Add the next step')} data-testid="add-next"
       >+</button>
       {hint && next && !open && (
         <button className="nodrag absolute top-full left-1/2 mt-10 flex -translate-x-1/2 items-center gap-1 rounded-full border border-dashed border-line bg-white/90 px-2 py-0.5 text-[10.5px] whitespace-nowrap text-mute hover:border-brand hover:text-brand"
-          onClick={(ev) => { ev.stopPropagation(); onPick(next); }} data-tip={`Add “${DEFS[next].title}” here`} data-testid="next-hint"><Icon name="Lightbulb" size={10} />Usually next: {DEFS[next].title}</button>
+          onClick={(ev) => { ev.stopPropagation(); onPick(next); }} data-tip={t('Add “{{title}}” here', { title: DEFS[next].title })} data-testid="next-hint"><Icon name="Lightbulb" size={10} />{t('Usually next: {{title}}', { title: DEFS[next].title })}</button>
       )}
       <Drop anchor={btn} open={open} onClose={() => setOpen(false)} align="center" width={264} height={380} className="flex flex-col p-2 text-left">
         <NodePicker autoFocus dense after={after} onPick={onPick} />
@@ -99,29 +100,29 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
       data-testid={`node-${node.type}`}
     >
       <Handle type="target" position={Position.Top} />
-      {isStart && <div className="absolute -top-7 left-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">FLOW START</div>}
+      {isStart && <div className="absolute -top-7 left-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">{t('FLOW START')}</div>}
       <AiBar node={node} />
       <div className={`flex items-center gap-2 px-2.5 py-1.5 text-white ${ai ? '' : 'rounded-t-[11px]'}`} style={{ background: color }}>
         <Icon name={d.icon} size={16} color="#fff" />
         <div className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{d.title}</div>
-        <button className="nodrag shrink-0 rounded bg-white/20 px-1 font-mono text-[10px] leading-[15px] hover:bg-white/35" onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(id).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1100); }} data-tip={copied ? 'Copied' : 'Step ID · click to copy'} aria-label={`Step ID ${id}, click to copy`} data-testid="node-id">#{id}</button>
+        <button className="nodrag shrink-0 rounded bg-white/20 px-1 font-mono text-[10px] leading-[15px] hover:bg-white/35" onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(id).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1100); }} data-tip={copied ? t('Copied') : t('Step ID · click to copy')} aria-label={t('Step ID {{id}}, click to copy', { id })} data-testid="node-id">#{id}</button>
         <span className="nodrag hidden gap-0.5 group-hover:flex">
-          <button className="rounded p-0.5 hover:bg-white/25" onClick={(e) => { e.stopPropagation(); copySteps([id]); }} data-tip="Copy step" aria-label="Copy step"><Icon name="Copy" size={13} color="#fff" /></button>
-          <button className="rounded p-0.5 hover:bg-white/25" onClick={(e) => { e.stopPropagation(); remove(id); }} data-tip="Delete step" aria-label="Delete step"><Icon name="Trash2" size={13} color="#fff" /></button>
+          <button className="rounded p-0.5 hover:bg-white/25" onClick={(e) => { e.stopPropagation(); copySteps([id]); }} data-tip={t('Copy step')} aria-label={t('Copy step')}><Icon name="Copy" size={13} color="#fff" /></button>
+          <button className="rounded p-0.5 hover:bg-white/25" onClick={(e) => { e.stopPropagation(); remove(id); }} data-tip={t('Delete step')} aria-label={t('Delete step')}><Icon name="Trash2" size={13} color="#fff" /></button>
         </span>
       </div>
       <div className="px-2.5 pt-2 pb-2 text-[12.5px] leading-snug break-words text-ink/90">{d.summary(node.config)}</div>
       {vars.length > 0 && <div className="mx-2.5 mb-2 flex flex-wrap items-center gap-1" data-testid="node-vars">{vars.slice(0, 2).map(([v, tip]) => <VarChip key={v} v={v} tip={tip} small />)}{vars.length > 2 && <span className="text-[10.5px] text-mute">+{vars.length - 2}</span>}</div>}
-      {problems.length > 0 && <div className="mx-2.5 mb-2 flex items-center gap-1 rounded-md bg-amber/15 px-1.5 py-0.5 text-[11px] font-medium text-amber"><Icon name="TriangleAlert" size={11} />Not finished: {problems[0]}</div>}
+      {problems.length > 0 && <div className="mx-2.5 mb-2 flex items-center gap-1 rounded-md bg-amber/15 px-1.5 py-0.5 text-[11px] font-medium text-amber"><Icon name="TriangleAlert" size={11} />{t('Not finished: {{problem}}', { problem: problems[0] })}</div>}
       <div className="flex border-t border-line">
         {node.exits.map((e) => (
           <div key={e.id} className="relative min-w-0 flex-1 border-r border-line px-1 py-1 text-center text-[11px] last:border-r-0">
             <div className={`flex items-center justify-center gap-0.5 ${e.to ? 'text-ink/70' : 'font-medium text-amber'}`}>
-              <span className="truncate">{node.exits.length > 1 || e.name !== 'Next' ? e.name : e.to ? 'then' : 'not connected'}</span>
+              <span className="truncate">{node.exits.length > 1 || e.name !== 'Next' ? e.name : e.to ? t('then') : t('not connected')}</span>
             </div>
             <Handle type="source" id={e.id} position={Position.Bottom} className={e.to ? '' : 'unlinked'} />
             {!e.to && !node.ai && (
-              <AddNext open={adding === e.id} setOpen={(o) => { if (o) useStore.getState().select(id, true); setAdding(o ? e.id : null); }} after={vt} tip={node.exits.length > 1 ? `Add a step for “${e.name}”` : 'Add the next step'}
+              <AddNext open={adding === e.id} setOpen={(o) => { if (o) useStore.getState().select(id, true); setAdding(o ? e.id : null); }} after={vt} tip={node.exits.length > 1 ? t('Add a step for “{{name}}”', { name: e.name }) : t('Add the next step')}
                 hint={node.exits.length === 1 && !beingAdded && !problems.length} onPick={(t) => { setAdding(null); attachBelow(t, id, e.id, box.current?.offsetHeight); }} />
             )}
           </div>
@@ -140,7 +141,7 @@ function StickyNode({ id }: { id: string }) {
     <div className="w-[190px] rounded-lg bg-yellow-100 p-2 shadow-sm ring-1 ring-yellow-300">
       <div className="flex">
         <input className="nodrag w-full bg-transparent text-[12.5px] font-semibold outline-none" value={s.title} onChange={(e) => set({ title: e.target.value })} />
-        <button className="nodrag text-mute" onClick={() => commit('Deleted note', (f) => void (f.stickies = f.stickies.filter((x) => x.id !== id)))} aria-label="Delete note">×</button>
+        <button className="nodrag text-mute" onClick={() => commit('Deleted note', (f) => void (f.stickies = f.stickies.filter((x) => x.id !== id)))} aria-label={t('Delete note')}>×</button>
       </div>
       <textarea className="nodrag w-full resize-none bg-transparent text-[12px] outline-none" rows={3} value={s.body} onChange={(e) => set({ body: e.target.value })} />
     </div>
@@ -161,7 +162,7 @@ function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
       <BaseEdge id={id} path={path} markerEnd={markerEnd} interactionWidth={28} style={{ stroke: EDGE[d.state], strokeWidth: on ? 3.2 : 1.8, cursor: 'pointer', transition: 'stroke .12s' }} />
       {d.state === 'picked' && (
         <EdgeLabelRenderer>
-          <button className="nodrag nopan pointer-events-auto absolute flex h-6 w-6 items-center justify-center rounded-full border border-red/40 bg-white text-red shadow-sm hover:bg-red hover:text-white" style={{ transform: `translate(-50%,-50%) translate(${lx}px,${ly}px)`, zIndex: 1000 }} onClick={(e) => { e.stopPropagation(); useStore.getState().connect(d.source, d.exit, null); }} data-tip="Remove (or press Delete)" aria-label={`Remove the connection from ${d.from} to ${d.to}`} data-testid="edge-remove"><Icon name="Trash2" size={12} /></button>
+          <button className="nodrag nopan pointer-events-auto absolute flex h-6 w-6 items-center justify-center rounded-full border border-red/40 bg-white text-red shadow-sm hover:bg-red hover:text-white" style={{ transform: `translate(-50%,-50%) translate(${lx}px,${ly}px)`, zIndex: 1000 }} onClick={(e) => { e.stopPropagation(); useStore.getState().connect(d.source, d.exit, null); }} data-tip={t('Remove (or press Delete)')} aria-label={t('Remove the connection from {{from}} to {{to}}', { from: d.from, to: d.to })} data-testid="edge-remove"><Icon name="Trash2" size={12} /></button>
         </EdgeLabelRenderer>
       )}
     </>
@@ -276,7 +277,7 @@ function Inner() {
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2600); };
   const doCopy = () => {
     const ids = rf.getNodes().filter((n) => n.selected && n.type === 'step').map((n) => n.id);
-    if (!ids.length) return say('Select a step first. Drag across the canvas to select several.');
+    if (!ids.length) return say(t('Select a step first. Drag across the canvas to select several.'));
     copySteps(ids);
   };
   const doPaste = () => {
@@ -286,7 +287,7 @@ function Inner() {
     } catch { /* empty clipboard */ }
   };
   useEffect(() => {
-    const onClip = (e: any) => { setClip(clipCount()); say(`Copied ${e.detail} step${e.detail > 1 ? 's' : ''}. Paste here, or open another flow and paste there.`); };
+    const onClip = (e: any) => { setClip(clipCount()); say(e.detail > 1 ? t('Copied {{n}} steps. Paste here, or open another flow and paste there.', { n: e.detail }) : t('Copied {{n}} step. Paste here, or open another flow and paste there.', { n: e.detail })); };
     const key = (e: KeyboardEvent) => {
       if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && pickedEdge) {
@@ -349,7 +350,7 @@ function Inner() {
         onNodeClick={(ev, n) => {
           if (n.type !== 'step' || ev.shiftKey || ev.metaKey || ev.ctrlKey) return; // modifier + click adds to the selection
           const st = useStore.getState();
-          if (st.editing && st.editing.id !== n.id && editorBridge.dirty) return say('Save or discard the step you have open first.');
+          if (st.editing && st.editing.id !== n.id && editorBridge.dirty) return say(t('Save or discard the step you have open first.'));
           setPickedEdge(null);
           useStore.setState({ selectedId: n.id, editing: { id: n.id } });
         }}
@@ -388,37 +389,37 @@ function Inner() {
         <Panel position="top-left">
           <div className="flex items-center gap-0.5 rounded-xl border border-line bg-white p-1 shadow-sm">
             <div className="relative" ref={addBtn}>
-              <button className="flex h-7 items-center gap-1 rounded-lg bg-brand px-2.5 text-[12.5px] font-semibold text-white hover:brightness-95" onMouseDown={(e) => e.stopPropagation()} onClick={() => setAdding(!adding)} aria-expanded={adding} data-testid="add-step"><Icon name="Plus" size={14} color="#fff" />Add step<Icon name="ChevronDown" size={12} color="#fff" /></button>
+              <button className="flex h-7 items-center gap-1 rounded-lg bg-brand px-2.5 text-[12.5px] font-semibold text-white hover:brightness-95" onMouseDown={(e) => e.stopPropagation()} onClick={() => setAdding(!adding)} aria-expanded={adding} data-testid="add-step"><Icon name="Plus" size={14} color="#fff" />{t('Add step')}<Icon name="ChevronDown" size={12} color="#fff" /></button>
               <Drop anchor={addBtn} open={adding} onClose={() => setAdding(false)} width={270} height={460} className="flex flex-col p-2">
                 <div className="flex min-h-0 flex-1 flex-col" data-testid="palette" onDragEnd={() => setAdding(false)}>
                   <NodePicker autoFocus draggable after={nodeOf(flow, selectedId)?.type} onPick={(t) => { const st = useStore.getState(); attachBelow(t, st.selectedId || st.flow.nodes[st.flow.nodes.length - 1]?.id); setAdding(false); }} />
-                  <div className="hlp mt-1 px-1">Click to add under the selected step, or drag onto the canvas.</div>
+                  <div className="hlp mt-1 px-1">{t('Click to add under the selected step, or drag onto the canvas.')}</div>
                 </div>
               </Drop>
             </div>
             <span className="mx-1 h-4 w-px bg-line" />
-            <button className="ib" onClick={undo} data-tip="Undo" aria-label="Undo"><Icon name="Undo2" size={15} /></button>
-            <button className="ib" onClick={redo} data-tip="Redo" aria-label="Redo"><Icon name="Redo2" size={15} /></button>
+            <button className="ib" onClick={undo} data-tip={t('Undo')} aria-label={t('Undo')}><Icon name="Undo2" size={15} /></button>
+            <button className="ib" onClick={redo} data-tip={t('Redo')} aria-label={t('Redo')}><Icon name="Redo2" size={15} /></button>
             <span className="mx-1 h-4 w-px bg-line" />
-            <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={tidy} data-testid="tidy"><Icon name="LayoutDashboard" size={14} />Tidy up</button>
-            <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={() => { const c = centre(); addSticky(c.x, c.y); }}><Icon name="StickyNote" size={14} />Add note</button>
+            <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={tidy} data-testid="tidy"><Icon name="LayoutDashboard" size={14} />{t('Tidy up')}</button>
+            <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={() => { const c = centre(); addSticky(c.x, c.y); }}><Icon name="StickyNote" size={14} />{t('Add note')}</button>
             <span className="mx-1 h-4 w-px bg-line" />
-            <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={doCopy} data-testid="copy"><Icon name="Copy" size={14} />Copy</button>
-            <button className="ib !w-auto gap-1 px-2 text-[12px] disabled:opacity-40" disabled={!clip} onClick={doPaste} data-testid="paste"><Icon name="ClipboardPaste" size={14} />Paste{clip ? ` (${clip})` : ''}</button>
+            <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={doCopy} data-testid="copy"><Icon name="Copy" size={14} />{t('Copy')}</button>
+            <button className="ib !w-auto gap-1 px-2 text-[12px] disabled:opacity-40" disabled={!clip} onClick={doPaste} data-testid="paste"><Icon name="ClipboardPaste" size={14} />{t('Paste')}{clip ? ` (${clip})` : ''}</button>
             <span className="mx-1 h-4 w-px bg-line" />
             <div className="relative">
-              <button className={`ib !w-auto gap-1 px-2 text-[12px] ${revs ? '!bg-hover !text-brand' : ''}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => setRevs(!revs)} aria-expanded={revs} data-testid="revisions-btn"><Icon name="History" size={14} />Revisions{revCount > 0 && <span className="rounded-full bg-line/80 px-1.5 text-[10.5px] leading-[15px] text-ink/70">{revCount}</span>}</button>
+              <button className={`ib !w-auto gap-1 px-2 text-[12px] ${revs ? '!bg-hover !text-brand' : ''}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => setRevs(!revs)} aria-expanded={revs} data-testid="revisions-btn"><Icon name="History" size={14} />{t('Revisions')}{revCount > 0 && <span className="rounded-full bg-line/80 px-1.5 text-[10.5px] leading-[15px] text-ink/70">{revCount}</span>}</button>
               <Pop open={revs} onClose={() => setRevs(false)} className="nowheel top-full right-0 mt-2 w-[320px]"><RevisionList /></Pop>
             </div>
             <span className="mx-1 h-4 w-px bg-line" />
-            <span className="px-1.5 text-[12px] text-mute" data-tip="Drag on empty canvas to select several steps. Two fingers, or Space + drag, move the canvas. Pinch, or ⌘ / Ctrl + scroll, to zoom.">{Math.round(zoom * 100)}%</span>
+            <span className="px-1.5 text-[12px] text-mute" data-tip={t('Drag on empty canvas to select several steps. Two fingers, or Space + drag, move the canvas. Pinch, or ⌘ / Ctrl + scroll, to zoom.')}>{Math.round(zoom * 100)}%</span>
           </div>
           {multi.length > 1 && (
             <div className="pop mt-2 flex w-fit items-center gap-1 rounded-xl border border-brand bg-white py-1 pr-1 pl-2.5 text-[12px] shadow-sm" data-testid="multi-bar">
-              <b className="text-brand">{multi.length} steps selected</b><span className="mr-1 text-mute">· drag any of them to move the group</span>
-              <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={() => copySteps(multi)}><Icon name="Copy" size={13} />Copy</button>
-              <button className="ib !w-auto gap-1 px-2 text-[12px] hover:!bg-red/10 hover:!text-red" onClick={() => { multi.forEach((i) => removeNode(i)); setMulti([]); }} data-testid="multi-delete"><Icon name="Trash2" size={13} />Delete</button>
-              <button className="ib" onClick={() => { setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n))); setMulti([]); }} aria-label="Clear selection"><Icon name="X" size={13} /></button>
+              <b className="text-brand">{t('{{n}} steps selected', { n: multi.length })}</b><span className="mr-1 text-mute">{t('· drag any of them to move the group')}</span>
+              <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={() => copySteps(multi)}><Icon name="Copy" size={13} />{t('Copy')}</button>
+              <button className="ib !w-auto gap-1 px-2 text-[12px] hover:!bg-red/10 hover:!text-red" onClick={() => { multi.forEach((i) => removeNode(i)); setMulti([]); }} data-testid="multi-delete"><Icon name="Trash2" size={13} />{t('Delete')}</button>
+              <button className="ib" onClick={() => { setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n))); setMulti([]); }} aria-label={t('Clear selection')}><Icon name="X" size={13} /></button>
             </div>
           )}
           {toast && <div className="pop mt-2 w-fit rounded-lg bg-ink px-2.5 py-1.5 text-[12px] text-white">{toast}</div>}
@@ -426,10 +427,10 @@ function Inner() {
         {flow.nodes.length === 0 && (
           <Panel position="top-center">
             <div className="mt-24 w-[380px] rounded-2xl border border-line bg-white p-5 text-center shadow-sm">
-              <div className="text-[16px] font-semibold">Let's get started</div>
-              <p className="my-2 text-[13px] text-mute">We recommend starting your flow by sending a message. It is sent to anybody right after they join the flow.</p>
-              <button className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-medium text-white" onClick={() => addNode('send_msg', 200, 80)} data-testid="create-message">Create Message</button>
-              <div className="mt-2 text-[12px] text-mute">or ask the assistant to draft the flow</div>
+              <div className="text-[16px] font-semibold">{t("Let's get started")}</div>
+              <p className="my-2 text-[13px] text-mute">{t('We recommend starting your flow by sending a message. It is sent to anybody right after they join the flow.')}</p>
+              <button className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-medium text-white" onClick={() => addNode('send_msg', 200, 80)} data-testid="create-message">{t('Create Message')}</button>
+              <div className="mt-2 text-[12px] text-mute">{t('or ask the assistant to draft the flow')}</div>
             </div>
           </Panel>
         )}

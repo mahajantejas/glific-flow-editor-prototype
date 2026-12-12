@@ -1,5 +1,6 @@
 // Simulator, validation, auto-layout, plain-language summary, mock analytics and Glific JSON export.
 import dagre from '@dagrejs/dagre';
+import { t } from 'i18next';
 import type { Flow, FlowNode } from './FlowModel';
 import { DEFS, FUNCTIONS, isRouter, listSections, OPERATORS, replyInfo, replyMode, type Rule } from './StepRegistry';
 import type { Assets } from '../api/types';
@@ -27,23 +28,23 @@ export function resultNames(flow: Flow): string[] {
 export function translatables(n: FlowNode): { key: string; label: string; source: string }[] {
   const d = DEFS[n.type];
   const out: { key: string; label: string; source: string }[] = [];
-  for (const f of d.fields) if (f.i18n && n.config[f.key]) out.push({ key: `${n.id}.${f.key}`, label: f.label || 'Text', source: n.config[f.key] });
+  for (const f of d.fields) if (f.i18n && n.config[f.key]) out.push({ key: `${n.id}.${f.key}`, label: f.label || t('Text'), source: n.config[f.key] });
   if ((n.type === 'send_msg' || n.type === 'send_interactive_msg') && !n.config.useTemplate && !n.config.useSaved) {
     const c = n.config;
     const m = replyMode(c);
-    if (m === 'quick' || m === 'list') for (const k of ['header', 'footer'] as const) if (c[k]) out.push({ key: `${n.id}.${k}`, label: k === 'header' ? 'Header' : 'Footer', source: c[k] });
-    if (m === 'quick') (c.buttons || []).forEach((b: string, i: number) => b && out.push({ key: `${n.id}.btn.${i}`, label: `Button ${i + 1}`, source: b }));
+    if (m === 'quick' || m === 'list') for (const k of ['header', 'footer'] as const) if (c[k]) out.push({ key: `${n.id}.${k}`, label: k === 'header' ? t('Header') : t('Footer'), source: c[k] });
+    if (m === 'quick') (c.buttons || []).forEach((b: string, i: number) => b && out.push({ key: `${n.id}.btn.${i}`, label: t('Button {{n}}', { n: i + 1 }), source: b }));
     if (m === 'list') {
-      if (c.listTitle) out.push({ key: `${n.id}.listTitle`, label: 'List button', source: c.listTitle });
+      if (c.listTitle) out.push({ key: `${n.id}.listTitle`, label: t('List button'), source: c.listTitle });
       listSections(c).forEach((sec, si) => {
-        if (sec.title) out.push({ key: `${n.id}.sec.${si}`, label: `Section ${si + 1} title`, source: sec.title });
-        sec.rows.forEach((r, ri) => { if (r.title) out.push({ key: `${n.id}.row.${si}.${ri}`, label: 'List option', source: r.title }); if (r.desc) out.push({ key: `${n.id}.rowd.${si}.${ri}`, label: 'Option description', source: r.desc }); });
+        if (sec.title) out.push({ key: `${n.id}.sec.${si}`, label: t('Section {{n}} title', { n: si + 1 }), source: sec.title });
+        sec.rows.forEach((r, ri) => { if (r.title) out.push({ key: `${n.id}.row.${si}.${ri}`, label: t('List option'), source: r.title }); if (r.desc) out.push({ key: `${n.id}.rowd.${si}.${ri}`, label: t('Option description'), source: r.desc }); });
       });
     }
-    if (m === 'location' && c.locLabel) out.push({ key: `${n.id}.loc`, label: 'Location button', source: c.locLabel });
+    if (m === 'location' && c.locLabel) out.push({ key: `${n.id}.loc`, label: t('Location button'), source: c.locLabel });
   }
-  for (const r of (n.config.rules || []) as Rule[]) if (r.value && OPERATORS.find((o) => o.id === r.op)?.args) out.push({ key: `${n.id}.arg.${r.id}`, label: `Reply words for “${r.category}”`, source: r.value });
-  if (d.fields.some((f) => f.kind === 'rules')) for (const e of n.exits) if (e.name !== 'Other' && e.name !== 'No Response') out.push({ key: `${n.id}.cat.${e.name}`, label: 'Path name', source: e.name });
+  for (const r of (n.config.rules || []) as Rule[]) if (r.value && OPERATORS.find((o) => o.id === r.op)?.args) out.push({ key: `${n.id}.arg.${r.id}`, label: t('Reply words for “{{category}}”', { category: r.category }), source: r.value });
+  if (d.fields.some((f) => f.kind === 'rules')) for (const e of n.exits) if (e.name !== 'Other' && e.name !== 'No Response') out.push({ key: `${n.id}.cat.${e.name}`, label: t('Path name'), source: e.name });
   return out;
 }
 
@@ -125,20 +126,20 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
   if (sim.at) {
     const w = byId(flow, sim.at)!;
     if (timeout) {
-      sim.bubbles.push({ from: 'sys', text: `No reply for ${w.config.timeout}. Taking “No Response”.` });
+      sim.bubbles.push({ from: 'sys', text: t('No reply for {{timeout}}. Taking “No Response”.', { timeout: w.config.timeout }) });
       cur = exitTo(w, 'No Response');
     } else {
       sim.input = reply || '';
       sim.bubbles.push({ from: 'user', text: reply || '' });
       const cat = route(w, reply || '', sim);
-      sim.bubbles.push({ from: 'sys', text: `Matched “${cat}”${w.config.resultName ? ` · saved @results.${w.config.resultName}` : ''}`, nodeId: w.id });
+      sim.bubbles.push({ from: 'sys', text: w.config.resultName ? t('Matched “{{cat}}” · saved @results.{{name}}', { cat, name: w.config.resultName }) : t('Matched “{{cat}}”', { cat }), nodeId: w.id });
       cur = exitTo(w, cat);
-      if (!cur) sim.bubbles.push({ from: 'sys', text: `“${cat}” is not connected to anything, so the flow stops here.`, nodeId: w.id, warn: true });
+      if (!cur) sim.bubbles.push({ from: 'sys', text: t('“{{cat}}” is not connected to anything, so the flow stops here.', { cat }), nodeId: w.id, warn: true });
     }
     sim.at = null;
   } else {
     cur = flow.startId;
-    sim.bubbles.push({ from: 'sys', text: `Started “${flow.name}”` });
+    sim.bubbles.push({ from: 'sys', text: t('Started “{{name}}”', { name: flow.name }) });
   }
   let guard = 0;
   while (cur && guard++ < 200) {
@@ -154,51 +155,51 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
       case 'send_interactive_msg': {
         const tpl = c.useTemplate ? assets.templates.find((t) => t.name === c.template) : null;
         const im = c.useSaved ? assets.interactives.find((t) => t.name === c.interactive) : null;
-        if (c.useSaved && !im) { sys('No interactive message selected', true); break; }
+        if (c.useSaved && !im) { sys(t('No interactive message selected'), true); break; }
         const text = im ? im.body : evalExpr(tpl ? tpl.body.replace(/\{\{(\d+)\}\}/g, (_m: string, i: string) => c.templateVars?.[+i - 1] || tpl.samples[+i - 1] || `{{${i}}}`) : c.text || '', sim, flow);
         const info = replyInfo(c, assets);
-        const btns = tpl ? tpl.buttons.map((b) => (b.kind === 'quick' ? b.text : `↗ ${b.text}`)) : info.mode === 'location' ? [`📍 ${c.locLabel || 'Send location'}`] : info.mode === 'sheet' ? ((c.sheetCols || []) as string[]).map((col) => `${col} (from sheet)`) : info.options;
-        if (tpl && tpl.status !== 'Approved') sys(`Template “${tpl.name}” is ${tpl.status.toLowerCase()}, so WhatsApp would not deliver this message.`, true);
+        const btns = tpl ? tpl.buttons.map((b) => (b.kind === 'quick' ? b.text : `↗ ${b.text}`)) : info.mode === 'location' ? [`📍 ${c.locLabel || 'Send location'}`] : info.mode === 'sheet' ? ((c.sheetCols || []) as string[]).map((col) => t('{{col}} (from sheet)', { col })) : info.options;
+        if (tpl && tpl.status !== 'Approved') sys(t('Template “{{name}}” is {{status}}, so WhatsApp would not deliver this message.', { name: tpl.name, status: tpl.status.toLowerCase() }), true);
         const media = (c.attachments || []).length && !im && !tpl ? `📎 ${c.attachments[0].type.replace(' URL', '')}` : '';
-        if (!text && !media) sys('Empty message skipped', true);
+        if (!text && !media) sys(t('Empty message skipped'), true);
         else say([text, media].filter(Boolean).join('\n'), btns.length ? { buttons: btns } : {});
-        if (/@(contact|results)\.[\w.]+/.test(text)) sys('A variable in this message had no value, so the contact would see it raw.', true);
+        if (/@(contact|results)\.[\w.]+/.test(text)) sys(t('A variable in this message had no value, so the contact would see it raw.'), true);
         break;
       }
-      case 'send_broadcast': sys(`Message sent to staff: ${(c.contacts || []).join(', ') || 'nobody'}`); break;
+      case 'send_broadcast': sys(t('Message sent to staff: {{names}}', { names: (c.contacts || []).join(', ') || t('nobody') })); break;
       case 'wait_for_response':
         sim.at = n.id;
         return sim;
-      case 'wait_for_time': sys(`Waits ${c.days || 0}d ${c.hours || 0}h ${c.minutes || 0}m (skipped in preview)`); break;
-      case 'wait_for_result': sys('Waits for an external result (skipped in preview)'); break;
-      case 'add_contact_groups': sim.groups = [...new Set([...sim.groups, ...(c.collections || [])])]; sys(`Added to ${(c.collections || []).join(', ')}`); break;
-      case 'remove_contact_groups': sim.groups = c.all ? [] : sim.groups.filter((g) => !(c.collections || []).includes(g)); sys(c.all ? 'Removed from all collections' : `Removed from ${(c.collections || []).join(', ')}`); break;
-      case 'set_contact_field': { const v = evalExpr(c.value, sim, flow); sim.contact[String(c.field).toLowerCase()] = v; sys(`Contact ${c.field} set to “${v}”`); break; }
-      case 'set_contact_fields': for (const r of c.rows || []) if (r.field) sim.contact[r.field] = evalExpr(r.value || '', sim, flow); sys('Contact fields updated'); break;
+      case 'wait_for_time': sys(t('Waits {{days}}d {{hours}}h {{minutes}}m (skipped in preview)', { days: c.days || 0, hours: c.hours || 0, minutes: c.minutes || 0 })); break;
+      case 'wait_for_result': sys(t('Waits for an external result (skipped in preview)')); break;
+      case 'add_contact_groups': sim.groups = [...new Set([...sim.groups, ...(c.collections || [])])]; sys(t('Added to {{names}}', { names: (c.collections || []).join(', ') })); break;
+      case 'remove_contact_groups': sim.groups = c.all ? [] : sim.groups.filter((g) => !(c.collections || []).includes(g)); sys(c.all ? t('Removed from all collections') : t('Removed from {{names}}', { names: (c.collections || []).join(', ') })); break;
+      case 'set_contact_field': { const v = evalExpr(c.value, sim, flow); sim.contact[String(c.field).toLowerCase()] = v; sys(t('Contact {{field}} set to “{{value}}”', { field: c.field, value: v })); break; }
+      case 'set_contact_fields': for (const r of c.rows || []) if (r.field) sim.contact[r.field] = evalExpr(r.value || '', sim, flow); sys(t('Contact fields updated')); break;
       case 'set_contact_profile': sys(`${c.action}${c.name ? `: ${evalExpr(c.name, sim, flow)}` : ''}`); out = 'Success'; break;
-      case 'set_wa_group_field': sys(`WhatsApp group ${c.field} updated`); break;
-      case 'set_run_result': sim.results[c.name] = { value: evalExpr(c.value, sim, flow), category: c.category || '' }; sys(`Saved @results.${c.name}`); break;
-      case 'set_run_results': for (const r of c.rows || []) if (r.name) sim.results[r.name] = { value: evalExpr(r.value || '', sim, flow), category: r.category || '' }; sys('Saved results'); break;
+      case 'set_wa_group_field': sys(t('WhatsApp group {{field}} updated', { field: c.field })); break;
+      case 'set_run_result': sim.results[c.name] = { value: evalExpr(c.value, sim, flow), category: c.category || '' }; sys(t('Saved @results.{{name}}', { name: c.name })); break;
+      case 'set_run_results': for (const r of c.rows || []) if (r.name) sim.results[r.name] = { value: evalExpr(r.value || '', sim, flow), category: r.category || '' }; sys(t('Saved results')); break;
       case 'call_webhook': {
         let okJson = true;
         try { JSON.parse(c.body || '{}'); } catch { okJson = false; }
         const good = !!c.url && okJson;
         if (c.resultName) sim.results[c.resultName] = { value: good ? '200' : '400', category: good ? 'Success' : 'Failure' };
-        sys(good ? `Webhook ${c.method} ${c.url} → 200 (sample response)` : `Webhook failed: ${!c.url ? 'no URL or function set' : 'request body is not valid JSON'}`, !good);
+        sys(good ? t('Webhook {{method}} {{url}} → 200 (sample response)', { method: c.method, url: c.url }) : !c.url ? t('Webhook failed: no URL or function set') : t('Webhook failed: request body is not valid JSON'), !good);
         out = good ? 'Success' : 'Failure';
         break;
       }
-      case 'link_google_sheet': { const read = c.action === 'Read a row'; const good = !!c.sheet && (read ? !!c.row : !!c.tab); if (read && c.resultName) sim.results[c.resultName] = { value: 'row', category: good ? 'Success' : 'Failure' }; sys(good ? (read ? `Read the row “${evalExpr(c.row, sim, flow)}” from “${c.sheet}”` : `Wrote a row to “${c.sheet}” / ${c.tab}: ${Object.values(c.cells || {}).filter(Boolean).map((v) => evalExpr(String(v), sim, flow)).join(' | ')}`) : 'Sheet step failed: it is not fully set up', !good); out = good ? 'Success' : 'Failure'; break; }
-      case 'open_ticket': sys(`Ticket opened (${c.topic || 'no topic'})`); out = 'Success'; break;
-      case 'enter_flow': sys(`Runs the flow “${c.flow || '?'}”, then returns`); out = 'Complete'; break;
-      case 'start_session': sys(`Starts ${(c.recipients || []).join(', ') || 'nobody'} in “${c.flow || '?'}”`); break;
-      case 'split_by_random': out = (c.buckets || [])[Math.floor(Math.random() * (c.buckets || []).length)]; sys(`Random: ${out}`); break;
-      case 'split_by_groups': out = (c.collections || []).find((g: string) => sim.groups.includes(g)) || 'Other'; sys(`Collection check: ${out}`); break;
+      case 'link_google_sheet': { const read = c.action === 'Read a row'; const good = !!c.sheet && (read ? !!c.row : !!c.tab); if (read && c.resultName) sim.results[c.resultName] = { value: 'row', category: good ? 'Success' : 'Failure' }; sys(good ? (read ? t('Read the row “{{row}}” from “{{sheet}}”', { row: evalExpr(c.row, sim, flow), sheet: c.sheet }) : t('Wrote a row to “{{sheet}}” / {{tab}}: {{cells}}', { sheet: c.sheet, tab: c.tab, cells: Object.values(c.cells || {}).filter(Boolean).map((v) => evalExpr(String(v), sim, flow)).join(' | ') })) : t('Sheet step failed: it is not fully set up'), !good); out = good ? 'Success' : 'Failure'; break; }
+      case 'open_ticket': sys(c.topic ? t('Ticket opened ({{topic}})', { topic: c.topic }) : t('Ticket opened (no topic)')); out = 'Success'; break;
+      case 'enter_flow': sys(t('Runs the flow “{{flow}}”, then returns', { flow: c.flow || '?' })); out = 'Complete'; break;
+      case 'start_session': sys(t('Starts {{who}} in “{{flow}}”', { who: (c.recipients || []).join(', ') || t('nobody'), flow: c.flow || '?' })); break;
+      case 'split_by_random': out = (c.buckets || [])[Math.floor(Math.random() * (c.buckets || []).length)]; sys(t('Random: {{out}}', { out })); break;
+      case 'split_by_groups': out = (c.collections || []).find((g: string) => sim.groups.includes(g)) || 'Other'; sys(t('Collection check: {{out}}', { out })); break;
       default: {
         if (DEFS[n.type].fn) {
           const good = !(DEFS[n.type].check?.(c) || []).length;
           sim.results[c.resultName || 'result'] = { value: good ? 'sample answer' : '', category: good ? 'Success' : 'Failure' };
-          sys(good ? `${DEFS[n.type].title} ran (sample answer in preview)` : `${DEFS[n.type].title} failed: a required value is missing`, !good);
+          sys(good ? t('{{title}} ran (sample answer in preview)', { title: DEFS[n.type].title }) : t('{{title}} failed: a required value is missing', { title: DEFS[n.type].title }), !good);
           out = good ? 'Success' : 'Failure';
           break;
         }
@@ -209,12 +210,12 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
       }
     }
     const next = exitTo(n, out);
-    if (!next && isRouter(n.type)) sys(`“${out}” is not connected, so the flow stops here.`, true);
+    if (!next && isRouter(n.type)) sys(t('“{{out}}” is not connected, so the flow stops here.', { out }), true);
     cur = next;
   }
-  if (guard >= 200) sim.bubbles.push({ from: 'sys', text: 'Stopped: this flow loops without waiting for a reply.', warn: true });
+  if (guard >= 200) sim.bubbles.push({ from: 'sys', text: t('Stopped: this flow loops without waiting for a reply.'), warn: true });
   sim.ended = true;
-  sim.bubbles.push({ from: 'sys', text: 'Flow ended' });
+  sim.bubbles.push({ from: 'sys', text: t('Flow ended') });
   return sim;
 }
 
@@ -236,21 +237,21 @@ export function reachable(flow: Flow): Set<string> {
 export function validate(flow: Flow, lang: string): Issue[] {
   const out: Issue[] = [];
   const add = (level: Issue['level'], nodeId: string | undefined, text: string, fix?: string) => out.push({ id: `${nodeId}-${out.length}`, level, nodeId, text, fix });
-  if (!flow.nodes.length) add('error', undefined, 'This flow has no steps yet.');
+  if (!flow.nodes.length) add('error', undefined, t('This flow has no steps yet.'));
   const first = flow.nodes.find((n) => n.id === flow.startId);
-  if (first && !['send_msg', 'send_interactive_msg'].includes(first.type)) add('warning', first.id, 'The flow does not start by sending a message. Contacts get nothing right after they join.');
+  if (first && !['send_msg', 'send_interactive_msg'].includes(first.type)) add('warning', first.id, t('The flow does not start by sending a message. Contacts get nothing right after they join.'));
   const seen = reachable(flow);
   for (const n of flow.nodes) {
     const d = DEFS[n.type];
     for (const p of d.check?.(n.config) || []) add('error', n.id, `${d.title}: ${p}`);
-    if (!seen.has(n.id)) add('warning', n.id, `${d.title} is not connected to the flow, so nobody will reach it.`);
+    if (!seen.has(n.id)) add('warning', n.id, t('{{title}} is not connected to the flow, so nobody will reach it.', { title: d.title }));
     if (isRouter(n.type)) {
-      for (const e of n.exits) if (!e.to) add(e.name === 'Other' ? 'warning' : 'error', n.id, `${d.title}: the “${e.name}” path leads nowhere.`, e.name === 'Other' ? 'other' : undefined);
+      for (const e of n.exits) if (!e.to) add(e.name === 'Other' ? 'warning' : 'error', n.id, t('{{title}}: the “{{name}}” path leads nowhere.', { title: d.title, name: e.name }), e.name === 'Other' ? 'other' : undefined);
       const rules = (n.config.rules || []) as Rule[];
       for (const r of rules) {
         const v = (r.value || '').trim().toLowerCase();
-        if (r.op === 'has_any_word' && ['yes', 'no'].includes(v)) add('warning', n.id, `${d.title}: only “${v}” is accepted. Replies such as “${v[0]}” or “${v === 'yes' ? 'haan' : 'nahi'}” will fall into Other.`, 'synonyms');
-        if (OPERATORS.find((o) => o.id === r.op)?.args && !v) add('error', n.id, `${d.title}: a rule has no value.`);
+        if (r.op === 'has_any_word' && ['yes', 'no'].includes(v)) add('warning', n.id, t('{{title}}: only “{{v}}” is accepted. Replies such as “{{short}}” or “{{alt}}” will fall into Other.', { title: d.title, v, short: v[0], alt: v === 'yes' ? 'haan' : 'nahi' }), 'synonyms');
+        if (OPERATORS.find((o) => o.id === r.op)?.args && !v) add('error', n.id, t('{{title}}: a rule has no value.', { title: d.title }));
       }
     }
   }
@@ -258,7 +259,7 @@ export function validate(flow: Flow, lang: string): Issue[] {
     const tr = flow.i18n[lang] || {};
     for (const n of flow.nodes) {
       const missing = translatables(n).filter((t) => !tr[t.key]).length;
-      if (missing) add('warning', n.id, `${DEFS[n.type].title}: ${missing} item${missing > 1 ? 's' : ''} not translated to ${lang}.`, 'translate');
+      if (missing) add('warning', n.id, missing > 1 ? t('{{title}}: {{n}} items not translated to {{language}}.', { title: DEFS[n.type].title, n: missing, language: lang }) : t('{{title}}: {{n}} item not translated to {{language}}.', { title: DEFS[n.type].title, n: missing, language: lang }), 'translate');
     }
   }
   return out;
@@ -288,11 +289,11 @@ export function explain(flow: Flow): string[] {
     const n = flow.nodes.find((x) => x.id === id);
     if (!n) return;
     const pad = '  '.repeat(depth);
-    if (seen.has(n.id)) { lines.push(`${pad}↩ back to “${DEFS[n.type].title}: ${DEFS[n.type].summary(n.config).slice(0, 40)}”`); return; }
+    if (seen.has(n.id)) { lines.push(`${pad}${t('↩ back to “{{title}}: {{summary}}”', { title: DEFS[n.type].title, summary: DEFS[n.type].summary(n.config).slice(0, 40) })}`); return; }
     seen.add(n.id);
     lines.push(`${pad}• ${DEFS[n.type].title}: ${DEFS[n.type].summary(n.config)}`);
     if (n.exits.length === 1) walk(n.exits[0].to, depth);
-    else for (const e of n.exits) { lines.push(`${pad}  If ${e.name}:${e.to ? '' : ' flow ends'}`); walk(e.to, depth + 2); }
+    else for (const e of n.exits) { lines.push(`${pad}  ${e.to ? t('If {{name}}:', { name: e.name }) : t('If {{name}}: flow ends', { name: e.name })}`); walk(e.to, depth + 2); }
   };
   walk(flow.startId, 0);
   return lines;

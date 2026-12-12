@@ -1,5 +1,6 @@
 // Thin wrappers over HeroUI so the rest of the app stays terse.
 import { Button, Checkbox, Chip, ListBox, Modal, Select, Tabs } from '@heroui/react';
+import { t } from 'i18next';
 import * as Icons from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,11 +29,11 @@ const olabel = (o: Opt) => (typeof o === 'string' ? o : o.label);
 export function Sel({ value, onChange, options, placeholder, className, disabled }: { value: string; onChange: (v: string) => void; options: Opt[]; placeholder?: string; className?: string; disabled?: boolean }) {
   return (
     <Select
-      aria-label={placeholder || 'Select'}
+      aria-label={placeholder || t('Select')}
       className={className ?? 'w-full'}
       fullWidth
       isDisabled={disabled}
-      placeholder={placeholder || 'Select'}
+      placeholder={placeholder || t('Select')}
       value={value || null}
       onChange={(k) => onChange(k == null ? '' : String(k))}
     >
@@ -70,7 +71,7 @@ export function TabBar({ tabs, value, onChange, marks }: { tabs: string[]; value
   return (
     <Tabs selectedKey={value} onSelectionChange={(k) => onChange(String(k))} variant="secondary" className="w-full">
       <Tabs.ListContainer>
-        <Tabs.List aria-label="Sections">
+        <Tabs.List aria-label={t('Sections')}>
           {tabs.map((t) => (
             <Tabs.Tab key={t} id={t} className="text-[12.5px]">
               {t}
@@ -129,7 +130,7 @@ export function NodePicker({ onPick, autoFocus, draggable, dense, after }: { onP
       <input
         ref={ref}
         className="fld mb-2"
-        placeholder="Search steps…"
+        placeholder={t('Search steps…')}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && hits[0] && onPick(hits[0].type)}
@@ -137,7 +138,7 @@ export function NodePicker({ onPick, autoFocus, draggable, dense, after }: { onP
       <div className="min-h-0 flex-1 overflow-auto pr-1">
         {!q && nextSteps(after).length > 0 && (
           <div className="mb-2 rounded-lg bg-hover p-1.5" data-testid="next-hints">
-            <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-brand"><Icon name="Lightbulb" size={11} />Usually next after {DEFS[after!].title}</div>
+            <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-brand"><Icon name="Lightbulb" size={11} />{t('Usually next after {{title}}', { title: DEFS[after!].title })}</div>
             {nextSteps(after).map((t) => (
               <button key={t} className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-white" draggable={draggable} onDragStart={(e) => e.dataTransfer.setData('node-type', t)} onClick={() => onPick(t)} data-testid={`next-${t}`}>
                 <NodeIcon type={t} size={22} /><span className="text-[13px]">{DEFS[t].title}</span>
@@ -176,7 +177,7 @@ export function NodePicker({ onPick, autoFocus, draggable, dense, after }: { onP
             </div>
           );
         })}
-        {!hits.length && <div className="p-2 text-xs text-mute">No step matches “{q}”.</div>}
+        {!hits.length && <div className="p-2 text-xs text-mute">{t('No step matches “{{q}}”.', { q })}</div>}
       </div>
     </div>
   );

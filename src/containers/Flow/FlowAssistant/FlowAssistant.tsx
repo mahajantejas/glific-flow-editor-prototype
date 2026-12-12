@@ -1,6 +1,7 @@
 // The assistant panel. What it says and proposes comes from the AI functions in src/api;
 // this file shows the conversation and applies proposed changes to the flow for the user to keep or discard.
 import { useEffect, useRef, useState } from 'react';
+import { t } from 'i18next';
 import { askFlowAssistant, askStepAssistant, draftMessages, suggestFix, translateTexts } from '../../../api';
 import type { AssistantReply, StepContext } from '../../../api/types';
 import { staleKeys, translatables, type Issue } from '../../../common/FlowEngine';
@@ -58,7 +59,7 @@ export function askNode(kind: 'out' | 'tips' | 'example' | 'write', ctx: Ctx) {
   const st = useStore.getState();
   const tag = `${DEFS[ctx.type].title} · ${ctx.id}`;
   st.set({ side: 'assistant' });
-  const q = { out: 'How do I use the output of this step?', tips: 'What are common mistakes with this step?', example: 'Show me an example.', write: 'Help me write this message.' }[kind];
+  const q = { out: t('How do I use the output of this step?'), tips: t('What are common mistakes with this step?'), example: t('Show me an example.'), write: t('Help me write this message.') }[kind];
   st.say({ from: 'user', text: q, ctx: tag });
   if (kind === 'write') pendingWrite = ctx;
   void askStepAssistant({ kind }, ctx, st.assets).then((r) => st.say({ from: 'ai', text: r.text, ctx: tag }));
@@ -83,7 +84,7 @@ export function ask(text: string) {
     pendingWrite = null;
     const tag = `${DEFS[ctx.type].title} · ${ctx.id}`;
     st.say({ from: 'user', text, ctx: tag });
-    void draftMessages(text).then((drafts) => st.say({ from: 'ai', text: 'Here are three ways to say it. Pick one to put it into the message; you can still edit it.', ctx: tag, card: { kind: 'drafts', drafts } }));
+    void draftMessages(text).then((drafts) => st.say({ from: 'ai', text: t('Here are three ways to say it. Pick one to put it into the message; you can still edit it.'), ctx: tag, card: { kind: 'drafts', drafts } }));
     return;
   }
   // with a step open, questions are about that step and what is filled in so far
@@ -93,11 +94,11 @@ export function ask(text: string) {
 }
 
 const CHIPS: [string, string, string][] = [
-  ['Hammer', 'Build the next part of this flow', 'Build the next part of this flow'],
-  ['ShieldCheck', 'Check this flow for problems', 'Check this flow for problems'],
-  ['BookOpenText', 'Explain this flow', 'Explain this flow so a teammate can take over'],
+  ['Hammer', t('Build the next part of this flow'), 'Build the next part of this flow'],
+  ['ShieldCheck', t('Check this flow for problems'), 'Check this flow for problems'],
+  ['BookOpenText', t('Explain this flow'), 'Explain this flow so a teammate can take over'],
 ];
-const ASK_HINT: Record<string, string> = { send: 'what if the contact has not messaged in 24 hours?', wait: 'how do I accept both “yes” and “haan”?', branch: 'which path does a contact take if nothing matches?', act: 'what do I need to fill in here?' };
+const ASK_HINT: Record<string, string> = { send: t('what if the contact has not messaged in 24 hours?'), wait: t('how do I accept both “yes” and “haan”?'), branch: t('which path does a contact take if nothing matches?'), act: t('what do I need to fill in here?') };
 
 export function IssueList({ issues }: { issues: Issue[] }) {
   const select = useStore((s) => s.select);
@@ -109,7 +110,7 @@ export function IssueList({ issues }: { issues: Issue[] }) {
             <span className={i.level === 'error' ? 'text-red' : 'text-amber'}>{i.level === 'error' ? '●' : '▲'}</span>
             <span className="flex-1">{i.text}</span>
           </button>
-          {i.fix && <button className="ai-btn mt-1.5" onClick={() => fixIssue(i)} data-testid={`fix-${i.fix}`}><Icon name="Sparkles" size={12} />{i.fix === 'translate' ? 'Auto translate' : i.fix === 'retranslate' ? 'Translate again' : 'Suggest a fix'}</button>}
+          {i.fix && <button className="ai-btn mt-1.5" onClick={() => fixIssue(i)} data-testid={`fix-${i.fix}`}><Icon name="Sparkles" size={12} />{i.fix === 'translate' ? t('Auto translate') : i.fix === 'retranslate' ? t('Translate again') : t('Suggest a fix')}</button>}
         </div>
       ))}
     </div>
@@ -140,11 +141,11 @@ export function Assistant() {
     <div className="flex h-full w-[330px] shrink-0 flex-col border-l border-line bg-white" data-testid="assistant">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <Icon name="Sparkles" size={15} color="#119656" />
-        <div className="min-w-0 flex-1 text-[13px] font-semibold">Assistant <span className="font-normal text-mute">· scripted demo</span>{editing && <div className="truncate font-mono text-[10.5px] font-normal text-mute">Context: {DEFS[editing.type].title} · {editing.id}</div>}</div>
-        <button className="ib" onClick={() => set({ side: null })} aria-label="Close assistant"><Icon name="X" size={14} /></button>
+        <div className="min-w-0 flex-1 text-[13px] font-semibold">{t('Assistant')} <span className="font-normal text-mute">{t('· scripted demo')}</span>{editing && <div className="truncate font-mono text-[10.5px] font-normal text-mute">{t('Context: {{title}} · {{id}}', { title: DEFS[editing.type].title, id: editing.id })}</div>}</div>
+        <button className="ib" onClick={() => set({ side: null })} aria-label={t('Close assistant')}><Icon name="X" size={14} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3">
-        {chat.length === 0 && <div className="mb-3 text-[13px] text-ink/80">I can build and change this flow, check it before you publish, and explain it to a teammate. You stay in control: I show every change on the flow and you keep or discard it.</div>}
+        {chat.length === 0 && <div className="mb-3 text-[13px] text-ink/80">{t('I can build and change this flow, check it before you publish, and explain it to a teammate. You stay in control: I show every change on the flow and you keep or discard it.')}</div>}
         {chat.map((m) => (
           <div key={m.id} className={`pop mb-2.5 ${m.from === 'user' ? 'ml-8' : ''}`}>
             <div className={`rounded-xl px-2.5 py-1.5 text-[13px] leading-snug ${m.from === 'user' ? 'bg-hover' : 'border border-line'}`}>
@@ -154,12 +155,12 @@ export function Assistant() {
                 <div key={i} className="mt-2 rounded-lg bg-page p-2">
                   <div className="text-[12.5px] whitespace-pre-wrap">{d.text}</div>
                   {d.buttons && <div className="mt-1 flex gap-1">{d.buttons.map((b: string) => <span key={b} className="rounded-full border border-line bg-white px-2 text-[11px]">{b}</span>)}</div>}
-                  <button className="ai-btn mt-1.5" onClick={() => (editorBridge.apply ? editorBridge.apply({ text: d.text, useTemplate: false, ...(d.buttons ? { buttons: d.buttons, buttonKind: 'quick' } : {}) }) : useStore.getState().say({ from: 'ai', text: 'Open the message step first, then pick a draft.' }))} data-testid="use-draft">Use this</button>
+                  <button className="ai-btn mt-1.5" onClick={() => (editorBridge.apply ? editorBridge.apply({ text: d.text, useTemplate: false, ...(d.buttons ? { buttons: d.buttons, buttonKind: 'quick' } : {}) }) : useStore.getState().say({ from: 'ai', text: t('Open the message step first, then pick a draft.') }))} data-testid="use-draft">{t('Use this')}</button>
                 </div>
               ))}
               {m.card?.kind === 'review' && (
                 <div className="mt-2">
-                  <div className="mb-1 text-[11.5px] font-semibold">Needs you</div>
+                  <div className="mb-1 text-[11.5px] font-semibold">{t('Needs you')}</div>
                   {m.card.review.map((r: any, i: number) => (
                     <button key={i} className="mb-1 flex w-full items-start gap-1.5 rounded-lg px-1 py-0.5 text-left text-[12.5px] hover:bg-hover" onClick={() => select(r.nodeId, true)}>
                       <Icon name="CircleDot" size={12} className="mt-0.5 shrink-0 text-amber" />{r.text}
@@ -176,32 +177,32 @@ export function Assistant() {
       </div>
       {pending > 0 && (
         <div className="flex items-center gap-2 border-t border-aiborder bg-hover px-3 py-2 text-[12.5px]">
-          <span className="flex-1">{pending} AI change{pending > 1 ? 's' : ''} to review</span>
-          <button className="ai-btn" onClick={() => resolveAi('all', true)} data-testid="keep-all">Keep all</button>
-          <button className="ai-btn" onClick={() => resolveAi('all', false)} data-testid="discard-all">Discard all</button>
+          <span className="flex-1">{pending > 1 ? t('{{n}} AI changes to review', { n: pending }) : t('{{n}} AI change to review', { n: pending })}</span>
+          <button className="ai-btn" onClick={() => resolveAi('all', true)} data-testid="keep-all">{t('Keep all')}</button>
+          <button className="ai-btn" onClick={() => resolveAi('all', false)} data-testid="discard-all">{t('Discard all')}</button>
         </div>
       )}
       <div className="border-t border-line p-2">
         {edDef && editing && (
           <div className="mb-1.5 flex items-center gap-1.5 rounded-lg bg-hover px-2 py-1 text-[11.5px]" data-testid="ask-context">
-            <Icon name="Box" size={11} className="shrink-0 text-brand" /><span className="min-w-0 truncate">Asking about <b>{edDef.title}</b> <span className="font-mono text-mute">#{editing.id}</span></span>
+            <Icon name="Box" size={11} className="shrink-0 text-brand" /><span className="min-w-0 truncate">{t('Asking about')} <b>{edDef.title}</b> <span className="font-mono text-mute">#{editing.id}</span></span>
           </div>
         )}
         <div className="mb-1.5 flex flex-wrap gap-1">
           {edDef ? (
             <>
-              {edDef.output && <button className="ai-btn" onClick={() => stepAsk('out')} data-testid="ask-out"><Icon name="Variable" size={11} />Use the output</button>}
-              <button className="ai-btn" onClick={() => stepAsk('tips')} data-testid="ask-tips"><Icon name="TriangleAlert" size={11} />Common mistakes</button>
-              <button className="ai-btn" onClick={() => stepAsk('example')} data-testid="ask-example"><Icon name="Lightbulb" size={11} />Show an example</button>
-              {edDef.family === 'send' && edDef.type !== 'send_broadcast' && <button className="ai-btn" onClick={() => stepAsk('write')} data-testid="ask-write"><Icon name="PenLine" size={11} />Help me write it</button>}
+              {edDef.output && <button className="ai-btn" onClick={() => stepAsk('out')} data-testid="ask-out"><Icon name="Variable" size={11} />{t('Use the output')}</button>}
+              <button className="ai-btn" onClick={() => stepAsk('tips')} data-testid="ask-tips"><Icon name="TriangleAlert" size={11} />{t('Common mistakes')}</button>
+              <button className="ai-btn" onClick={() => stepAsk('example')} data-testid="ask-example"><Icon name="Lightbulb" size={11} />{t('Show an example')}</button>
+              {edDef.family === 'send' && edDef.type !== 'send_broadcast' && <button className="ai-btn" onClick={() => stepAsk('write')} data-testid="ask-write"><Icon name="PenLine" size={11} />{t('Help me write it')}</button>}
             </>
           ) : CHIPS.map(([icon, label, prompt]) => (
             <button key={label} className="ai-btn" onClick={() => send(prompt)} data-testid={`chip-${icon}`}><Icon name={icon} size={12} />{label}</button>
           ))}
         </div>
         <div className="flex gap-1">
-          <textarea ref={box} className="fld" rows={2} placeholder={edDef ? `Ask anything about this step, e.g. “${ASK_HINT[edDef.family] || 'what should I fill in here?'}”` : 'Describe what you want to add or change'} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
-          <button className="ib self-end" onClick={() => send(text)} aria-label="Send"><Icon name="SendHorizontal" size={15} /></button>
+          <textarea ref={box} className="fld" rows={2} placeholder={edDef ? t('Ask anything about this step, e.g. “{{hint}}”', { hint: ASK_HINT[edDef.family] || t('what should I fill in here?') }) : t('Describe what you want to add or change')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
+          <button className="ib self-end" onClick={() => send(text)} aria-label={t('Send')}><Icon name="SendHorizontal" size={15} /></button>
         </div>
       </div>
     </div>

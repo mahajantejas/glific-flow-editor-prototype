@@ -1,6 +1,7 @@
 // Preview that really runs the draft flow (no publish needed to test).
 // Two skins (a WhatsApp-style phone and a web-chat widget) and two views (what the contact sees, and a log of what the flow does behind it).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from 'i18next';
 import { newSim, stepSim, type Bubble, type Sim } from '../../common/FlowEngine';
 import { nodeOf, useStore } from '../../store/FlowStore';
 import { DEFS } from '../../common/StepRegistry';
@@ -37,13 +38,13 @@ function PhoneSkin({ name, children, footer }: { name: string; children: ReactNo
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[13px] font-bold text-[#075e54]">{name[0]}</span>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex items-center gap-1 truncate text-[13.5px] font-semibold">{name}<Icon name="BadgeCheck" size={13} color="#7ee0a5" /></div>
-          <div className="text-[10.5px] text-white/75">Business account</div>
+          <div className="text-[10.5px] text-white/75">{t('Business account')}</div>
         </div>
         <Icon name="Video" size={16} color="#fff" /><Icon name="Phone" size={15} color="#fff" /><Icon name="EllipsisVertical" size={16} color="#fff" />
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-2.5 py-2" style={WA_BG}>
-        <div className="mx-auto mb-2 w-fit rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-medium text-black/55 shadow-sm">TODAY</div>
-        <div className="mx-auto mb-2 max-w-[92%] rounded-md bg-[#fdf4c5] px-2 py-1 text-center text-[9.5px] leading-snug text-black/60">🔒 Messages are end-to-end encrypted. This business uses a secure service to manage this chat.</div>
+        <div className="mx-auto mb-2 w-fit rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-medium text-black/55 shadow-sm">{t('TODAY')}</div>
+        <div className="mx-auto mb-2 max-w-[92%] rounded-md bg-[#fdf4c5] px-2 py-1 text-center text-[9.5px] leading-snug text-black/60">{t('🔒 Messages are end-to-end encrypted. This business uses a secure service to manage this chat.')}</div>
         {children}
       </div>
       {footer}
@@ -66,12 +67,12 @@ function WebSkin({ name, children, footer }: { name: string; children: ReactNode
         <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_-8px_rgba(0,0,0,.35)] ring-1 ring-black/5">
           <div className="flex shrink-0 items-center gap-2 bg-brand px-3 py-2.5 text-white">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20"><Icon name="Bot" size={17} color="#fff" /></span>
-            <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-[13.5px] font-semibold">{name}</div><div className="flex items-center gap-1 text-[10.5px] text-white/85"><span className="h-1.5 w-1.5 rounded-full bg-[#a6f0c4]" />Online · replies instantly</div></div>
+            <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-[13.5px] font-semibold">{name}</div><div className="flex items-center gap-1 text-[10.5px] text-white/85"><span className="h-1.5 w-1.5 rounded-full bg-[#a6f0c4]" />{t('Online · replies instantly')}</div></div>
             <Icon name="Minus" size={16} color="#fff" /><Icon name="X" size={15} color="#fff" />
           </div>
           <div className="min-h-0 flex-1 overflow-auto bg-white px-3 py-2.5">{children}</div>
           {footer}
-          <div className="shrink-0 pb-1.5 text-center text-[9.5px] text-mute">Powered by Glific</div>
+          <div className="shrink-0 pb-1.5 text-center text-[9.5px] text-mute">{t('Powered by Glific')}</div>
         </div>
       </div>
     </div>
@@ -114,9 +115,9 @@ export function Phone({ onClose }: { onClose?: () => void }) {
   const name = 'Protsahan';
   const chat = sim.bubbles.map((b, i) => [b, i] as const).filter(([b]) => b.from !== 'sys');
   const tap = (o: string) => (o.startsWith('↗') ? undefined : send(o.startsWith('📍') ? '[location]' : o));
-  const placeholder = sim.ended ? 'Flow ended' : sim.at ? (skin === 'wa' ? 'Message' : 'Type a message…') : 'Flow ended';
+  const placeholder = sim.ended ? t('Flow ended') : sim.at ? (skin === 'wa' ? t('Message') : t('Type a message…')) : t('Flow ended');
   const input = (cls: string) => <input className={cls} placeholder={placeholder} disabled={!sim.at} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(text)} data-testid="phone-input" />;
-  const media = (['image', 'audio', 'location'] as const).map((m) => [m, m === 'image' ? 'Camera' : m === 'audio' ? 'Mic' : 'MapPin', m === 'image' ? 'Send a photo' : m === 'audio' ? 'Send a voice note' : 'Share location'] as const);
+  const media = (['image', 'audio', 'location'] as const).map((m) => [m, m === 'image' ? 'Camera' : m === 'audio' ? 'Mic' : 'MapPin', m === 'image' ? t('Send a photo') : m === 'audio' ? t('Send a voice note') : t('Share location')] as const);
 
   const waChat = chat.map(([b, i]) => (
     <div key={i} className={`my-1 flex ${b.from === 'user' ? 'justify-end' : ''}`} data-testid={`bubble-${b.from}`}>
@@ -138,7 +139,7 @@ export function Phone({ onClose }: { onClose?: () => void }) {
         {input('min-w-0 flex-1 bg-transparent px-1 py-0.5 text-[13px] text-black outline-none placeholder:text-black/40')}
         {media.filter(([m]) => m !== 'audio').map(([m, icon, tip]) => <button key={m} className="shrink-0 text-black/45 hover:text-[#075e54] disabled:opacity-40" disabled={!sim.at} onClick={() => send(`[${m}]`)} data-tip={tip} aria-label={tip}><Icon name={icon} size={16} /></button>)}
       </div>
-      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#00a884] disabled:opacity-50" disabled={!sim.at} onClick={() => (text.trim() ? send(text) : send('[audio]'))} aria-label={text.trim() ? 'Send' : 'Send a voice note'} data-tip={text.trim() ? undefined : 'Send a voice note'} data-testid="phone-send"><Icon name={text.trim() ? 'SendHorizontal' : 'Mic'} size={15} color="#fff" /></button>
+      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#00a884] disabled:opacity-50" disabled={!sim.at} onClick={() => (text.trim() ? send(text) : send('[audio]'))} aria-label={text.trim() ? t('Send') : t('Send a voice note')} data-tip={text.trim() ? undefined : t('Send a voice note')} data-testid="phone-send"><Icon name={text.trim() ? 'SendHorizontal' : 'Mic'} size={15} color="#fff" /></button>
     </div>
   );
 
@@ -154,22 +155,22 @@ export function Phone({ onClose }: { onClose?: () => void }) {
   const webFooter = (
     <div className="mx-2.5 mb-1.5 flex shrink-0 items-center gap-1 rounded-full border border-line bg-white py-1 pr-1 pl-3 focus-within:border-brand">
       {input('min-w-0 flex-1 bg-transparent py-0.5 text-[13px] outline-none placeholder:text-mute')}
-      <button className="shrink-0 p-1 text-mute hover:text-brand disabled:opacity-40" disabled={!sim.at} onClick={() => send('[image]')} data-tip="Attach a file" aria-label="Attach a file"><Icon name="Paperclip" size={15} /></button>
-      <button className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand disabled:opacity-40" disabled={!sim.at || !text.trim()} onClick={() => send(text)} aria-label="Send" data-testid="phone-send"><Icon name="ArrowUp" size={14} color="#fff" /></button>
+      <button className="shrink-0 p-1 text-mute hover:text-brand disabled:opacity-40" disabled={!sim.at} onClick={() => send('[image]')} data-tip={t('Attach a file')} aria-label={t('Attach a file')}><Icon name="Paperclip" size={15} /></button>
+      <button className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand disabled:opacity-40" disabled={!sim.at || !text.trim()} onClick={() => send(text)} aria-label={t('Send')} data-testid="phone-send"><Icon name="ArrowUp" size={14} color="#fff" /></button>
     </div>
   );
-  const ended = !sim.at && <div className={`mx-auto mt-2 w-fit rounded-md px-2 py-0.5 text-[10px] ${skin === 'wa' ? 'bg-white/90 text-black/55 shadow-sm' : 'bg-page text-mute'}`}>The flow has ended here</div>;
+  const ended = !sim.at && <div className={`mx-auto mt-2 w-fit rounded-md px-2 py-0.5 text-[10px] ${skin === 'wa' ? 'bg-white/90 text-black/55 shadow-sm' : 'bg-page text-mute'}`}>{t('The flow has ended here')}</div>;
 
   /* ---------- a short running log beside the chat: one line per thing the flow did ---------- */
   const title = (id?: string | null) => { const n = nodeOf(flow, id || null); return n ? DEFS[n.type].title : ''; };
-  const line = (b: Bubble) => (b.from === 'bot' ? { icon: 'ArrowUpRight', c: '#119656', t: 'Sent' } : b.from === 'user' ? { icon: 'ArrowDownLeft', c: '#2563eb', t: 'Reply' } : b.warn ? { icon: 'TriangleAlert', c: '#d97706', t: '' } : { icon: 'Dot', c: '#6b7280', t: '' });
+  const line = (b: Bubble) => (b.from === 'bot' ? { icon: 'ArrowUpRight', c: '#119656', t: t('Sent') } : b.from === 'user' ? { icon: 'ArrowDownLeft', c: '#2563eb', t: t('Reply') } : b.warn ? { icon: 'TriangleAlert', c: '#d97706', t: '' } : { icon: 'Dot', c: '#6b7280', t: '' });
   const results = Object.entries(sim.results || {});
   const logs = (
     <div className="flex h-full w-[250px] shrink-0 flex-col border-l border-line bg-white" data-testid="logs">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <Icon name="ScrollText" size={14} />
-        <div className="flex-1 text-[13px] font-semibold">Logs</div>
-        <button className="ib" onClick={() => setShowLogs(false)} aria-label="Hide logs"><Icon name="X" size={14} /></button>
+        <div className="flex-1 text-[13px] font-semibold">{t('Logs')}</div>
+        <button className="ib" onClick={() => setShowLogs(false)} aria-label={t('Hide logs')}><Icon name="X" size={14} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-2 py-2">
         {sim.bubbles.map((b, i) => {
@@ -182,13 +183,13 @@ export function Phone({ onClose }: { onClose?: () => void }) {
             </button>
           );
         })}
-        <div className="mt-1 flex items-center gap-1.5 px-1.5 py-1 text-[11.5px] font-medium"><span className={`h-1.5 w-1.5 rounded-full ${sim.at ? 'bg-amber' : 'bg-mute'}`} />{sim.at ? `Waiting for a reply at ${title(sim.at)}` : 'Flow ended'}</div>
+        <div className="mt-1 flex items-center gap-1.5 px-1.5 py-1 text-[11.5px] font-medium"><span className={`h-1.5 w-1.5 rounded-full ${sim.at ? 'bg-amber' : 'bg-mute'}`} />{sim.at ? t('Waiting for a reply at {{title}}', { title: title(sim.at) }) : t('Flow ended')}</div>
         <div ref={logEnd} />
       </div>
       {results.length > 0 && (
         <div className="max-h-[32%] shrink-0 overflow-auto border-t border-line px-3 py-2" data-testid="log-vars">
-          <div className="mb-1 text-[10.5px] font-semibold tracking-wider text-mute uppercase">Saved so far</div>
-          {results.map(([k, v]: [string, any]) => <div key={k} className="flex gap-2 py-0.5 text-[11.5px]"><span className="shrink-0 font-mono text-brand">{k}</span><span className="min-w-0 flex-1 truncate text-right">{String(v.value) || '(empty)'}{v.category && v.category !== 'Other' ? <span className="text-mute"> · {v.category}</span> : null}</span></div>)}
+          <div className="mb-1 text-[10.5px] font-semibold tracking-wider text-mute uppercase">{t('Saved so far')}</div>
+          {results.map(([k, v]: [string, any]) => <div key={k} className="flex gap-2 py-0.5 text-[11.5px]"><span className="shrink-0 font-mono text-brand">{k}</span><span className="min-w-0 flex-1 truncate text-right">{String(v.value) || t('(empty)')}{v.category && v.category !== 'Other' ? <span className="text-mute"> · {v.category}</span> : null}</span></div>)}
         </div>
       )}
     </div>
@@ -200,15 +201,15 @@ export function Phone({ onClose }: { onClose?: () => void }) {
       <div className="flex h-full w-[360px] shrink-0 flex-col border-l border-line bg-white" data-testid="phone">
         <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
           <Icon name="Play" size={14} />
-          <div className="flex-1 text-[13px] font-semibold">Preview <span className="font-normal text-mute">· runs your draft</span></div>
-          <button className={`ib !w-auto gap-1 px-1.5 text-[12px] ${showLogs ? '!bg-hover !text-brand' : ''}`} onClick={() => setShowLogs(!showLogs)} aria-pressed={showLogs} data-tip={showLogs ? undefined : 'See what the flow does at each step'} data-testid="logs-toggle"><Icon name="ScrollText" size={13} />{showLogs ? 'Hide logs' : 'Logs'}</button>
-          <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={restart} aria-label="Restart preview" data-testid="phone-restart"><Icon name="RotateCcw" size={13} />Restart</button>
-          {onClose && <button className="ib" onClick={onClose} aria-label="Close preview"><Icon name="X" size={14} /></button>}
+          <div className="flex-1 text-[13px] font-semibold">{t('Preview')} <span className="font-normal text-mute">{t('· runs your draft')}</span></div>
+          <button className={`ib !w-auto gap-1 px-1.5 text-[12px] ${showLogs ? '!bg-hover !text-brand' : ''}`} onClick={() => setShowLogs(!showLogs)} aria-pressed={showLogs} data-tip={showLogs ? undefined : t('See what the flow does at each step')} data-testid="logs-toggle"><Icon name="ScrollText" size={13} />{showLogs ? t('Hide logs') : t('Logs')}</button>
+          <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={restart} aria-label={t('Restart preview')} data-testid="phone-restart"><Icon name="RotateCcw" size={13} />{t('Restart')}</button>
+          {onClose && <button className="ib" onClick={onClose} aria-label={t('Close preview')}><Icon name="X" size={14} /></button>}
         </div>
-        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5"><span className="shrink-0 text-[11.5px] text-mute">Show it on</span><Tabs value={skin} onChange={setSkin} testid="skin" options={[['wa', 'MessageCircle', 'WhatsApp'], ['web', 'Globe', 'Web chat']]} /></div>
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5"><span className="shrink-0 text-[11.5px] text-mute">{t('Show it on')}</span><Tabs value={skin} onChange={setSkin} testid="skin" options={[['wa', 'MessageCircle', t('WhatsApp')], ['web', 'Globe', t('Web chat')]]} /></div>
         {stale && (
           <button className="bg-amber/10 px-3 py-1.5 text-left text-[12px] text-amber" onClick={restart}>
-            The flow changed. Restart to test the latest version.
+            {t('The flow changed. Restart to test the latest version.')}
           </button>
         )}
         <div className="min-h-0 flex-1 bg-[#e9ece8] p-3" data-testid="live">
@@ -218,7 +219,7 @@ export function Phone({ onClose }: { onClose?: () => void }) {
         </div>
         {waiting?.config.timeoutOn && (
           <button className="border-t border-line px-3 py-1.5 text-left text-[12px] text-brand hover:bg-hover" onClick={() => setSim(stepSim(flow, sim, assets, '', true))}>
-            ⏱ Skip ahead: no reply for {waiting.config.timeout}
+            {t('⏱ Skip ahead: no reply for {{timeout}}', { timeout: waiting.config.timeout })}
           </button>
         )}
       </div>
