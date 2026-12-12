@@ -1,4 +1,4 @@
-import type { Flow, FlowNode } from './model';
+import type { Flow, FlowNode } from './store/FlowStore';
 
 export type Interactive = { name: string; kind: 'Quick reply' | 'List'; body: string; options: string[] };
 export type TplStatus = 'Approved' | 'Pending' | 'Rejected' | 'Failed' | 'Deleted';

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Assistant } from './Assistant';
-import { CanvasDirection } from './Canvas';
-import { validate } from './engine';
-import { NodeEditor } from './Form';
-import { makeNode, useStore } from './model';
-import { Phone } from './Phone';
+import { Assistant } from './containers/Flow/FlowAssistant/FlowAssistant';
+import { CanvasDirection } from './containers/Flow/FlowCanvas/FlowCanvas';
+import { validate } from './common/FlowEngine';
+import { NodeEditor } from './containers/Flow/NodeEditor/NodeEditor';
+import { makeNode, useStore } from './store/FlowStore';
+import { Phone } from './components/simulator/Simulator';
 import { bigFlow, emptyFlow, LANGS, sampleFlow } from './seed';
-import { exportFlow, FlowSettings, ImportDialog, IssuesPanel, PublishDialog, TranslateDialog } from './Surfaces';
-import glificMark from './assets/glific-mark.png';
-import { Button, Chip, Icon, Pop } from './ui';
+import { exportFlow, FlowSettings, ImportDialog, IssuesPanel, PublishDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
+import glificMark from './assets/images/glific-mark.png';
+import { Button, Chip, Icon, Pop } from './components/UI/UI';
 
 function Header() {
   const flow = useStore((s) => s.flow);

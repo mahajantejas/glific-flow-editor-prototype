@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { DEFS, msgType, replyInfo } from './registry';
-import { seedAssets, sampleFlow, type Assets } from './seed';
-import { translatables } from './engine';
+import { DEFS, msgType, replyInfo } from '../common/StepRegistry';
+import { seedAssets, sampleFlow, type Assets } from '../seed';
+import { translatables } from '../common/FlowEngine';
 
 export type Exit = { id: string; name: string; to: string | null };
 export type AiMark = { kind: 'added' | 'changed' | 'removed'; prev?: { type: string; config: Record<string, any>; exits: Exit[] } };

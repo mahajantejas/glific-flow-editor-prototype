@@ -3,7 +3,7 @@ import { Button, Checkbox, Chip, ListBox, Modal, Select, Tabs } from '@heroui/re
 import * as Icons from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { DEF_LIST, DEFS, FAMILIES, nextSteps, nodeColor } from './registry';
+import { DEF_LIST, DEFS, FAMILIES, nextSteps, nodeColor } from '../../common/StepRegistry';
 
 export { Button, Chip };
 

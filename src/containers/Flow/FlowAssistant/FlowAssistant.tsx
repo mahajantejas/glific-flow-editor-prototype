@@ -1,12 +1,12 @@
 // Scripted assistant. Every scenario goes through the same edit operations (add / update / connect / remove)
 // a live model would emit, so a real model can replace the scripts later without changing the UI.
 import { useEffect, useRef, useState } from 'react';
-import { explain, reachable, staleKeys, translatables, validate, type Issue } from './engine';
+import { explain, reachable, staleKeys, translatables, validate, type Issue } from '../../../common/FlowEngine';
 
-import { makeNode, rememberSource, uid, useStore, type AiOp, type Flow } from './model';
-import { DEFS, isRouter, type Rule, isReq } from './registry';
-import { sampleFlow } from './seed';
-import { Icon } from './ui';
+import { makeNode, rememberSource, uid, useStore, type AiOp, type Flow } from '../../../store/FlowStore';
+import { DEFS, isRouter, type Rule, isReq } from '../../../common/StepRegistry';
+import { sampleFlow } from '../../../seed';
+import { Icon } from '../../../components/UI/UI';
 
 const rule = (op: string, value: string, category: string, value2?: string): Rule => ({ id: uid(), op, value, category, value2 });
 

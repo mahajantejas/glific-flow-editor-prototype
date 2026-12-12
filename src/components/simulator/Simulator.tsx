@@ -1,10 +1,10 @@
 // Preview that really runs the draft flow (no publish needed to test).
 // Two skins (a WhatsApp-style phone and a web-chat widget) and two views (what the contact sees, and a log of what the flow does behind it).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { newSim, stepSim, type Bubble, type Sim } from './engine';
-import { nodeOf, useStore } from './model';
-import { DEFS } from './registry';
-import { Icon } from './ui';
+import { newSim, stepSim, type Bubble, type Sim } from '../../common/FlowEngine';
+import { nodeOf, useStore } from '../../store/FlowStore';
+import { DEFS } from '../../common/StepRegistry';
+import { Icon } from '../UI/UI';
 
 type Skin = 'wa' | 'web';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

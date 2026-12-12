@@ -1,13 +1,13 @@
 // Node-and-wire canvas: palette, traceable connections, minimap, auto-layout, copy/paste and AI ghost nodes.
 import { applyNodeChanges, Background, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, MarkerType, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow, useViewport, type Edge, type EdgeProps, type Node } from '@xyflow/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { layout } from './engine';
-import { nodeOf, uid, useStore, type FlowNode } from './model';
-import { DEFS, msgType, nextSteps, nodeColor } from './registry';
-import { editorBridge } from './Assistant';
-import { VarChip } from './Form';
-import { RevisionList } from './Surfaces';
-import { Drop, Icon, NodePicker, Pop } from './ui';
+import { layout } from '../../../common/FlowEngine';
+import { nodeOf, uid, useStore, type FlowNode } from '../../../store/FlowStore';
+import { DEFS, msgType, nextSteps, nodeColor } from '../../../common/StepRegistry';
+import { editorBridge } from '../FlowAssistant/FlowAssistant';
+import { VarChip } from '../NodeEditor/NodeEditor';
+import { RevisionList } from '../FlowPanels/FlowPanels';
+import { Drop, Icon, NodePicker, Pop } from '../../../components/UI/UI';
 
 const CLIP = 'glific-flow-clipboard';
 const clipCount = () => { try { return (JSON.parse(localStorage.getItem(CLIP) || '[]') as any[]).length; } catch { return 0; } };

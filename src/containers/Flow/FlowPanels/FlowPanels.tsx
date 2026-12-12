@@ -1,12 +1,12 @@
 // Panels and dialogs around the editor: issues, revisions, translation checklist, settings, publish.
 import { useMemo, useRef, useState } from 'react';
-import { flowsIn, fromGlific } from './importer';
-import { autoTranslate, IssueList } from './Assistant';
-import { toGlific, validate } from './engine';
-import { translatables } from './Form';
-import { useStore } from './model';
-import { LANGS } from './seed';
-import { Button, Check, Chip, Dialog, Icon, Row, Sel } from './ui';
+import { flowsIn, fromGlific } from '../../../services/GlificFlowJson';
+import { autoTranslate, IssueList } from '../FlowAssistant/FlowAssistant';
+import { toGlific, validate } from '../../../common/FlowEngine';
+import { translatables } from '../NodeEditor/NodeEditor';
+import { useStore } from '../../../store/FlowStore';
+import { LANGS } from '../../../seed';
+import { Button, Check, Chip, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
 
 const Panel = ({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) => {
   const set = useStore((s) => s.set);

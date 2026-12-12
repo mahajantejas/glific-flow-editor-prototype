@@ -1,10 +1,10 @@
 // HSM template journey without leaving the flow: browse, pick from the library, create, submit,
 // follow the approval status, fix a rejection, add languages, delete.
 import { useEffect, useState } from 'react';
-import { useStore } from './model';
-import { LIMITS } from './registry';
-import { LANGS, type Template, type TplButton, type TplStatus } from './seed';
-import { Button, Icon } from './ui';
+import { useStore } from '../../../store/FlowStore';
+import { LIMITS } from '../../../common/StepRegistry';
+import { LANGS, type Template, type TplButton, type TplStatus } from '../../../seed';
+import { Button, Icon } from '../../../components/UI/UI';
 
 const STATUS: Record<TplStatus, { c: string; bg: string; icon: string; what: string }> = {
   Approved: { c: '#119656', bg: '#e3f3ea', icon: 'CircleCheck', what: 'Ready to send.' },

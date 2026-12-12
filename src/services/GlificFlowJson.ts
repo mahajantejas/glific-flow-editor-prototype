@@ -1,9 +1,9 @@
 // Reads a flow exported from Glific (RapidPro flow JSON) into the prototype's simpler model.
 // The big difference: Glific lets one node hold several actions, the prototype has one action per step,
 // so a stacked node becomes a short chain of steps.
-import { makeNode, syncExits, type Flow, type FlowNode } from './model';
-import { ATTACHMENT_TYPES, DEFS, DURATIONS, FUNCTIONS, OPERATORS, type Rule } from './registry';
-import type { Assets, Interactive } from './seed';
+import { makeNode, syncExits, type Flow, type FlowNode } from '../store/FlowStore';
+import { ATTACHMENT_TYPES, DEFS, DURATIONS, FUNCTIONS, OPERATORS, type Rule } from '../common/StepRegistry';
+import type { Assets, Interactive } from '../seed';
 
 export type ImportReport = {
   name: string;

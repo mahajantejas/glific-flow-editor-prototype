@@ -1,13 +1,13 @@
 // The step editor: a wide, focused dialog that renders any node's form from the registry,
 // edits a draft, and only changes the flow when the user saves.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { matchRule, resultNames, translatables } from './engine';
-import { askNode, editorBridge } from './Assistant';
-import { nodeOf, uid, useStore, type Flow } from './model';
-import { ATTACHMENT_TYPES, DEFS, docsUrl, DURATIONS, isInteractive, isReq, LIMITS, listSections, mediaOnly, msgType, nodeColor, OPERATORS, replyMode, titleCase, type Field, type ListSection, type NodeDef, type Rule } from './registry';
-import type { Assets } from './seed';
-import { StatusChip, TemplateManager, TplPreview, varCount } from './Templates';
-import { Button, Check, Chip, Drop, Icon, NodePicker, Pop, Sel } from './ui';
+import { matchRule, resultNames, translatables } from '../../../common/FlowEngine';
+import { askNode, editorBridge } from '../FlowAssistant/FlowAssistant';
+import { nodeOf, uid, useStore, type Flow } from '../../../store/FlowStore';
+import { ATTACHMENT_TYPES, DEFS, docsUrl, DURATIONS, isInteractive, isReq, LIMITS, listSections, mediaOnly, msgType, nodeColor, OPERATORS, replyMode, titleCase, type Field, type ListSection, type NodeDef, type Rule } from '../../../common/StepRegistry';
+import type { Assets } from '../../../seed';
+import { StatusChip, TemplateManager, TplPreview, varCount } from '../../HSM/TemplateManager/TemplateManager';
+import { Button, Check, Chip, Drop, Icon, NodePicker, Pop, Sel } from '../../../components/UI/UI';
 
 export { resultNames, translatables };
 type C = Record<string, any>;
