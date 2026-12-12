@@ -5,7 +5,8 @@ import { matchRule, resultNames, translatables } from '../../../common/FlowEngin
 import { askNode, editorBridge } from '../FlowAssistant/FlowAssistant';
 import { nodeOf, uid, useStore, type Flow } from '../../../store/FlowStore';
 import { ATTACHMENT_TYPES, DEFS, docsUrl, DURATIONS, isInteractive, isReq, LIMITS, listSections, mediaOnly, msgType, nodeColor, OPERATORS, replyMode, titleCase, type Field, type ListSection, type NodeDef, type Rule } from '../../../common/StepRegistry';
-import type { Assets } from '../../../seed';
+import { createAssistant, createInteractiveTemplate, createNamedAsset, saveTemplate } from '../../../api';
+import type { Assets, Interactive, NamedAssetKind } from '../../../api/types';
 import { StatusChip, TemplateManager, TplPreview, varCount } from '../../HSM/TemplateManager/TemplateManager';
 import { Button, Check, Chip, Drop, Icon, NodePicker, Pop, Sel } from '../../../components/UI/UI';
 
@@ -539,8 +540,8 @@ function CreateAsset({ kind, onDone, onClose }: { kind: 'interactive' | 'templat
   const isI = kind === 'interactive';
   const valid = name.trim() && body.trim() && (!isI || opts.filter((o) => o.trim()).length >= 1);
   const save = () => {
-    if (isI) addAsset('interactives', { name: name.trim(), kind: type, body, options: opts.map((o) => o.trim()).filter(Boolean) });
-    else addAsset('templates', { name: name.trim(), body, status: 'Pending' });
+    if (isI) { const item = { name: name.trim(), kind: type as Interactive['kind'], body, options: opts.map((o) => o.trim()).filter(Boolean) }; addAsset('interactives', item); void createInteractiveTemplate(item); }
+    else { const item = { name: name.trim(), body, status: 'Pending' as const }; addAsset('templates', item); void saveTemplate(item); }
     onDone(name.trim());
   };
   return (
@@ -570,7 +571,7 @@ function CreateAssistant({ onDone, onClose }: { onDone: (id: string) => void; on
   const input = useRef<HTMLInputElement>(null);
   const dupe = taken.includes(name.trim().toLowerCase());
   const valid = name.trim() && instructions.trim() && !dupe;
-  const save = () => { const id = 'asst_' + Math.random().toString(36).slice(2, 12); addAsset('assistants', { id, name: name.trim(), instructions: instructions.trim(), model, files }); onDone(id); };
+  const save = () => { const id = 'asst_' + Math.random().toString(36).slice(2, 12); const item = { id, name: name.trim(), instructions: instructions.trim(), model, files }; addAsset('assistants', item); void createAssistant(item); onDone(id); };
   return (
     <Inline onClose={onClose} title="New AI assistant" footer={<><Button size="sm" variant="tertiary" onPress={onClose}>Cancel</Button><Button size="sm" isDisabled={!valid} onPress={save} data-testid="assistant-save">Create and use in this step</Button></>}>
       <div className="mb-3"><label className="lbl">Name</label><input className="fld" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Vaccination FAQ" data-testid="assistant-name" />{dupe && <div className="mt-1 text-[12px] text-red">You already have an assistant with this name.</div>}</div>
@@ -607,7 +608,7 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
   const put = (v: any, key = f.key) => set({ [key]: v });
   // where a newly typed name is stored, and what to call it
   const WHAT: Record<string, string> = { collections: 'collection', contactProps: 'contact field', contactFields: 'contact field', results: 'flow variable' };
-  const adder = (source?: string) => (source === 'results' ? () => {} : source ? (v: string) => addAsset(source === 'contactProps' ? 'contactFields' : (source as any), v) : undefined);
+  const adder = (source?: string) => (source === 'results' ? () => {} : source ? (v: string) => { const kind = (source === 'contactProps' ? 'contactFields' : source) as NamedAssetKind; addAsset(kind, v); void createNamedAsset(kind, v); } : undefined);
   const snake = (v: string) => v.replace(/\s+/g, '_').toLowerCase();
   const listFor = (source?: string) => optionsFor({ ...f, options: undefined, source }, assets, flow);
   const opts = optionsFor(f, assets, flow);

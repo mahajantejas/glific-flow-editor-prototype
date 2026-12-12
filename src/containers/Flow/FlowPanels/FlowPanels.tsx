@@ -5,7 +5,6 @@ import { autoTranslate, IssueList } from '../FlowAssistant/FlowAssistant';
 import { toGlific, validate } from '../../../common/FlowEngine';
 import { translatables } from '../NodeEditor/NodeEditor';
 import { useStore } from '../../../store/FlowStore';
-import { LANGS } from '../../../seed';
 import { Button, Check, Chip, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
 
 const Panel = ({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) => {
@@ -91,6 +90,7 @@ export function TranslateDialog({ onClose }: { onClose: () => void }) {
   const lang = useStore((s) => s.lang);
   const set = useStore((s) => s.set);
   const [note, setNote] = useState('');
+  const LANGS = useStore((s) => s.assets.languages);
   const keys = useMemo(() => flow.nodes.flatMap((n) => translatables(n).map((t) => t.key)), [flow]);
   const done = (l: string) => keys.filter((k) => flow.i18n[l]?.[k]).length;
   const left = LANGS.reduce((n, l) => n + keys.length - done(l), 0);

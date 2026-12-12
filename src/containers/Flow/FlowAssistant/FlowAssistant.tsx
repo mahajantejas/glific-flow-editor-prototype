@@ -1,143 +1,58 @@
-// Scripted assistant. Every scenario goes through the same edit operations (add / update / connect / remove)
-// a live model would emit, so a real model can replace the scripts later without changing the UI.
+// The assistant panel. What it says and proposes comes from the AI functions in src/api;
+// this file shows the conversation and applies proposed changes to the flow for the user to keep or discard.
 import { useEffect, useRef, useState } from 'react';
-import { explain, reachable, staleKeys, translatables, validate, type Issue } from '../../../common/FlowEngine';
-
-import { makeNode, rememberSource, uid, useStore, type AiOp, type Flow } from '../../../store/FlowStore';
-import { DEFS, isRouter, type Rule, isReq } from '../../../common/StepRegistry';
-import { sampleFlow } from '../../../seed';
+import { askFlowAssistant, askStepAssistant, draftMessages, suggestFix, translateTexts } from '../../../api';
+import type { AssistantReply, StepContext } from '../../../api/types';
+import { staleKeys, translatables, type Issue } from '../../../common/FlowEngine';
+import { rememberSource, useStore } from '../../../store/FlowStore';
+import { DEFS } from '../../../common/StepRegistry';
 import { Icon } from '../../../components/UI/UI';
 
-const rule = (op: string, value: string, category: string, value2?: string): Rule => ({ id: uid(), op, value, category, value2 });
-
-/** "Build the next part of this flow": baby-age question, save it, log to the sheet, hand over to weekly tips. */
-export function buildOps(flow: Flow): { ops: AiOp[]; review: { text: string; nodeId: string }[] } {
-  const ops: AiOp[] = [];
-  let base = flow;
-  if (!flow.nodes.length) {
-    base = sampleFlow(makeNode);
-    for (const n of base.nodes) ops.push({ op: 'add', node: n });
-  }
-  const seen = reachable(base);
-  const tail = base.nodes.filter((n) => seen.has(n.id) && n.exits.length === 1 && !n.exits[0].to).sort((a, b) => b.y - a.y)[0] || base.nodes[base.nodes.length - 1];
-  const x = tail?.x ?? 200;
-  const y = (tail?.y ?? 0) + 190;
-  const ask = makeNode('send_msg', x, y, { text: 'One more question, @contact.name. How old is your baby in months? If you are expecting, reply 0.' });
-  const wait = makeNode('wait_for_response', x, y + 190, { rules: [rule('has_number_between', '0', 'Valid age', '24')], resultName: 'child_age', timeoutOn: true, timeout: '1 day' });
-  const retry = makeNode('send_msg', x + 320, y + 380, { text: 'Please reply with a number of months, for example 6.' });
-  const save = makeNode('set_contact_fields', x, y + 400, { rows: [{ field: 'child_age_months', value: '@results.child_age' }] });
-  const sheet = makeNode('link_google_sheet', x, y + 570, { action: 'Write a row', sheet: 'Registrations 2026', tab: 'Sheet1', cells: { date: '@calendar.current_date', name: '@contact.name', phone: '@contact.phone', child_age_months: '@results.child_age' } });
-  const tips = makeNode('enter_flow', x, y + 760, { flow: 'Weekly nutrition tip' });
-  const link = (a: any, exit: string, b: any) => (a.exits.find((e: any) => e.name === exit) || a.exits[0]).to = b.id;
-  link(ask, 'Next', wait); link(wait, 'Valid age', save); link(wait, 'Other', retry); link(retry, 'Next', wait); link(save, 'Next', sheet); link(sheet, 'Success', tips); link(sheet, 'Failure', tips);
-  for (const n of [ask, wait, retry, save, sheet, tips]) ops.push({ op: 'add', node: n });
-  if (tail) ops.push({ op: 'connect', from: tail.id, exit: tail.exits[0].name, to: ask.id });
-  return {
-    ops,
-    review: [
-      { text: 'Check the wording of the baby-age question', nodeId: ask.id },
-      { text: '“No Response” after 1 day is not connected yet. Decide what should happen', nodeId: wait.id },
-      { text: 'Confirm the column order for the “Registrations 2026” sheet', nodeId: sheet.id },
-      { text: 'The “Weekly nutrition tip” flow is still to be built', nodeId: tips.id },
-    ],
-  };
-}
-
-const HI: Record<string, string> = { yes: 'हाँ', no: 'नहीं', Yes: 'हाँ', No: 'नहीं', 'Valid age': 'सही उम्र', Low: 'कम', High: 'ज़्यादा' };
-export const fakeTranslate = (s: string, lang: string) => (lang === 'Hindi' && HI[s]) || `[${lang}] ${s}`;
-
 /** Fill in missing translations. With `redo`, also redo the ones whose default text has changed since. */
-export function autoTranslate(lang: string, nodeId?: string, redo?: boolean) {
-  const st = useStore.getState();
-  st.commit(`Auto-translated to ${lang}`, (f) => {
+export async function autoTranslate(lang: string, nodeId?: string, redo?: boolean) {
+  const flow = useStore.getState().flow;
+  const old = new Set(redo ? staleKeys(flow, lang, nodeId) : []);
+  const todo = flow.nodes.filter((n) => !nodeId || n.id === nodeId).flatMap((n) => translatables(n)).filter((t) => !flow.i18n[lang]?.[t.key] || old.has(t.key));
+  const done = await translateTexts(todo.map((t) => t.source), lang);
+  useStore.getState().commit(`Auto-translated to ${lang}`, (f) => {
     f.i18n[lang] = f.i18n[lang] || {};
-    const old = new Set(redo ? staleKeys(f, lang, nodeId) : []);
-    const done: string[] = [];
-    for (const n of f.nodes) if (!nodeId || n.id === nodeId) for (const t of translatables(n)) if (!f.i18n[lang][t.key] || old.has(t.key)) { f.i18n[lang][t.key] = fakeTranslate(t.source, lang); done.push(t.key); }
-    rememberSource(f, lang, done);
+    todo.forEach((t, i) => { f.i18n[lang][t.key] = done[i]; });
+    rememberSource(f, lang, todo.map((t) => t.key));
   });
 }
 
-export function fixIssue(issue: Issue) {
+export async function fixIssue(issue: Issue) {
   const st = useStore.getState();
   const n = st.flow.nodes.find((x) => x.id === issue.nodeId);
   if (!n) return;
   if (issue.fix === 'translate') return autoTranslate(st.lang, n.id);
   if (issue.fix === 'retranslate') return autoTranslate(st.lang, n.id, true);
-  if (issue.fix === 'synonyms') {
-    const rules = (n.config.rules as Rule[]).map((r) => {
-      const v = r.value.trim().toLowerCase();
-      return v === 'yes' ? { ...r, value: 'yes y haan ha ok हाँ' } : v === 'no' ? { ...r, value: 'no n nahi nahin नहीं' } : r;
-    });
-    st.applyAi([{ op: 'update', id: n.id, config: { rules } }], 'AI: accept common ways of saying yes and no');
-    st.say({ from: 'ai', text: `I widened the rules on “${DEFS[n.type].title}” so that replies like “y”, “haan” or “ok” count as Yes, and “n” or “nahi” count as No. The step is marked on the flow: keep or discard it there.` });
-  } else if (issue.fix === 'other') {
-    const fb = makeNode('send_msg', n.x + 600, n.y, { text: 'Sorry, I did not understand that. Please reply again.' });
-    fb.exits[0].to = n.id;
-    st.applyAi([{ op: 'add', node: fb }, { op: 'connect', from: n.id, exit: 'Other', to: fb.id }], 'AI: handle replies that match no rule');
-    st.say({ from: 'ai', text: 'Replies that match no rule used to end the conversation silently. I added a short “please reply again” message on the Other path that loops back to the question. Keep or discard it on the flow.' });
+  const fix = await suggestFix(issue, st.flow);
+  if (fix) {
+    st.applyAi(fix.ops, fix.label);
+    st.say({ from: 'ai', text: fix.text });
   }
   st.select(n.id, true);
   st.set({ side: 'assistant' });
 }
 
-function respond(text: string) {
+/** Show the assistant's reply and put its proposed changes on the flow. */
+async function applyReply(r: AssistantReply) {
   const st = useStore.getState();
-  const t = text.toLowerCase();
-  const say = st.say;
-  if (/build|create|generate|draft|add/.test(t)) {
-    const { ops, review } = buildOps(st.flow);
-    st.applyAi(ops, 'AI: built the next part of the flow');
-    say({ from: 'ai', text: `I added ${ops.filter((o) => o.op === 'add').length} steps: a baby-age question with a retry for unclear replies, saving the answer to the contact, logging the registration to your sheet, and handing over to the weekly tips flow. Nothing is final: each new step is dashed until you keep or discard it.`, card: { kind: 'review', review } });
-    const first = ops.find((o) => o.op === 'add') as any;
-    if (first) st.select(first.node.id, true);
-  } else if (/check|problem|issue|error|wrong|fix|review|stuck/.test(t)) {
-    const issues = validate(st.flow, st.lang);
-    say({ from: 'ai', text: issues.length ? `I found ${issues.length} thing${issues.length > 1 ? 's' : ''} to look at before you publish. Select one to jump to it; where I can, I will propose a fix.` : 'I checked every step and path and found nothing to fix. Try a run in the preview before publishing.', card: { kind: 'issues', issues } });
-  } else if (/explain|summar|what does|handover|document/.test(t)) {
-    say({ from: 'ai', text: `“${st.flow.name}” in plain words:`, card: { kind: 'explain', lines: explain(st.flow) } });
-  } else if (/translat|hindi|marathi/.test(t)) {
-    const lang = /marathi/.test(t) ? 'Marathi' : 'Hindi';
-    autoTranslate(lang);
-    st.set({ lang });
-    say({ from: 'ai', text: `I filled in ${lang} for every message, every reply value and every category that was missing, and switched the editor to ${lang} so you can check them. In this prototype the translations are placeholders marked [${lang}].` });
-  } else {
-    say({ from: 'ai', text: 'In this prototype I follow a few scripted scenarios. Try: build the next part of this flow, check this flow for problems, explain this flow, or translate to Hindi.' });
+  if (r.ops) st.applyAi(r.ops, r.opsLabel || 'AI change');
+  if (r.translateTo) {
+    await autoTranslate(r.translateTo);
+    st.set({ lang: r.translateTo });
   }
+  st.say({ from: 'ai', text: r.text, card: r.card });
+  if (r.focusNodeId) st.select(r.focusNodeId, true);
 }
 
 /* ---------- questions about one step, asked from the step editor ---------- */
-type Ctx = { id: string; type: string; config: Record<string, any> };
+type Ctx = StepContext;
 /** The open step editor registers here so the chat can write into its draft. */
 export const editorBridge: { apply: ((patch: Record<string, any>) => void) | null; ctx: (() => Ctx) | null; dirty: boolean } = { apply: null, ctx: null, dirty: false };
 let pendingWrite: Ctx | null = null;
-
-export function drafts(intent: string): { text: string; buttons?: string[] }[] {
-  const t = intent.trim().replace(/[.!?]+$/, '');
-  const body = t ? t[0].toUpperCase() + t.slice(1) : 'Thank you for joining us';
-  const q = /\?|ask|whether|if they|do they|would|will they/i.test(intent);
-  return [
-    { text: `Namaste @contact.name! 🙏\n${body}.${q ? '\nPlease reply YES or NO.' : ''}` },
-    { text: `${body}.` },
-    ...(q ? [{ text: `Hello @contact.name 👋\n*${body}.*`, buttons: ['Yes', 'No'] }] : [{ text: `Hello @contact.name 👋\n*${body}.*\nReply HELP any time if you need us.` }]),
-  ];
-}
-
-export function nodeAnswer(kind: 'out' | 'tips' | 'example', ctx: Ctx) {
-  const st = useStore.getState();
-  const def = DEFS[ctx.type];
-  const out = def.output?.(ctx.config, st.assets);
-  const first = out?.vars[0]?.[0];
-  if (kind === 'out') return out?.vars.length ? `This step saves ${out.vars.map(([v, d]) => `${v} (${d})`).join(', ')}. Type it into any later step and it is replaced with the real value for each contact.${out.example ? ` For example, a later message: “${out.example}”` : ''}` : out?.note || 'This step does not save anything.';
-  if (kind === 'example') return ctx.type === 'wait_for_response' ? `Ask “Would you like weekly tips?”, then this step with two rules: words “yes y haan” go down Yes, words “no n nahi” go down No. Connect Other to “Sorry, please reply yes or no” and loop it back here.${first ? ` Later you can write “You said ${first}”.` : ''}`
-    : ctx.type === 'send_interactive_msg' ? '“Which topic would you like tips on?” with a list: Feeding, Sleep, Vaccination. Each option becomes its own path in the “Wait for Response” step that follows.'
-    : ctx.type === 'send_msg' ? '“Namaste @contact.name! 🙏 Your next session is on Friday at 10 am. Will you come?” with two buttons, Yes and No. Short, one question, answerable with a tap.'
-    : first ? `Put this step where the value becomes known, then use ${first} afterwards, for example in a message: “${out?.example || first}”.`
-    : `${def.about.split('. ')[0]}. A typical use: place it right after the step that collects what it needs, and connect every path that leaves it.`;
-  return isRouter(ctx.type) ? 'Rules that are too strict: “yes” does not match “y” or “haan”. Add the other ways people answer, connect Other to a friendly retry, and use “Try a reply” to test.'
-    : ctx.type === 'send_msg' ? 'Messages that are too long or ask two things at once. Also: outside the 24-hour window a normal message is not delivered, so use an approved template.'
-    : 'Leaving the Failure or Other path unconnected, so the conversation stops silently. Also check the Required fields are filled.';
-}
 
 export function askNode(kind: 'out' | 'tips' | 'example' | 'write', ctx: Ctx) {
   const st = useStore.getState();
@@ -145,49 +60,20 @@ export function askNode(kind: 'out' | 'tips' | 'example' | 'write', ctx: Ctx) {
   st.set({ side: 'assistant' });
   const q = { out: 'How do I use the output of this step?', tips: 'What are common mistakes with this step?', example: 'Show me an example.', write: 'Help me write this message.' }[kind];
   st.say({ from: 'user', text: q, ctx: tag });
-  let a: string;
-  if (kind === 'write') {
-    pendingWrite = ctx;
-    a = 'Sure. In a sentence, what do you want to tell or ask the contact? For example: “remind them about the vaccination camp on Friday and ask if they will come”.';
-  } else a = nodeAnswer(kind, ctx);
-  setTimeout(() => st.say({ from: 'ai', text: a, ctx: tag }), 500);
+  if (kind === 'write') pendingWrite = ctx;
+  void askStepAssistant({ kind }, ctx, st.assets).then((r) => st.say({ from: 'ai', text: r.text, ctx: tag }));
 }
 
-/** A question typed inside the step editor. Answered from what the step is and how it is filled in so far. */
+/** A question typed while a step is open. */
 export function askNodeText(text: string, ctx: Ctx) {
   const st = useStore.getState();
   const tag = `${DEFS[ctx.type].title} · ${ctx.id}`;
   st.set({ side: 'assistant' });
   st.say({ from: 'user', text, ctx: tag });
-  const r = stepAnswer(text, ctx);
-  if (r.write) pendingWrite = ctx;
-  setTimeout(() => st.say({ from: 'ai', text: r.text, ctx: tag }), 550);
-}
-
-/** The answer to a question about one step, from what the step is and how it is filled in so far. `write` means: next, ask what the message should say. */
-export function stepAnswer(text: string, ctx: Ctx): { text: string; write?: boolean } {
-  const def = DEFS[ctx.type];
-  const t = text.toLowerCase();
-  const fields = def.fields.filter((f) => f.label && f.kind !== 'info' && (!f.showIf || f.showIf(ctx.config)));
-  const words = (l: string) => l.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !['this', 'that', 'what', 'with', 'should', 'contact', 'step', 'happen', 'happens', 'does', 'have', 'when', 'need'].includes(w));
-  const asked = words(t);
-  const score = (f: (typeof fields)[number]) => words(f.label!).filter((w) => t.includes(w)).length + asked.filter((w) => f.key.toLowerCase().includes(w)).length * 2;
-  const hit = fields.map((f) => [score(f), f] as const).sort((a, b) => b[0] - a[0]).find(([n]) => n > 0)?.[1];
-  const missing = def.check?.(ctx.config) || [];
-  const reqQ = /required|optional|mandatory|need to fill|must|finish|complete|missing|what do i (fill|need)/;
-  const fieldAnswer = hit ? `“${hit.label}”${isReq(hit, ctx.config) ? ' is required' : ' is optional'}. ${hit.help || def.about.split('. ')[0] + '.'}` : '';
-  let a: string;
-  if ((ctx.type === 'send_msg' || ctx.type === 'send_interactive_msg') && /\b(write|draft|word|rephrase|say)\b/.test(t)) return { text: 'Sure. In a sentence, what do you want to tell or ask the contact?', write: true };
-  if (hit && reqQ.test(t)) a = fieldAnswer;
-  else if (reqQ.test(t)) {
-    const req = fields.filter((f) => isReq(f, ctx.config)).map((f) => f.label);
-    a = `${req.length ? `Required here: ${req.join(', ')}. Everything else is optional.` : 'Nothing is strictly required here.'}${missing.length ? ` Still to do: ${missing.join(' ')}` : ' Everything needed is filled in, so you can save.'}`;
-  } else if (/output|result|variable|@|later step|use (it|this)|saved?\b/.test(t)) a = nodeAnswer('out', ctx);
-  else if (/example|sample|show me/.test(t)) a = nodeAnswer('example', ctx);
-  else if (/mistake|wrong|not work|fail|error|problem|careful|avoid/.test(t)) a = nodeAnswer('tips', ctx);
-  else if (hit) a = fieldAnswer;
-  else a = `${def.about}${missing.length ? ` To finish this step: ${missing.join(' ')}` : ''}`;
-  return { text: a };
+  void askStepAssistant({ text }, ctx, st.assets).then((r) => {
+    if (r.write) pendingWrite = ctx;
+    st.say({ from: 'ai', text: r.text, ctx: tag });
+  });
 }
 
 export function ask(text: string) {
@@ -197,13 +83,13 @@ export function ask(text: string) {
     pendingWrite = null;
     const tag = `${DEFS[ctx.type].title} · ${ctx.id}`;
     st.say({ from: 'user', text, ctx: tag });
-    setTimeout(() => st.say({ from: 'ai', text: 'Here are three ways to say it. Pick one to put it into the message; you can still edit it.', ctx: tag, card: { kind: 'drafts', drafts: drafts(text) } }), 650);
+    void draftMessages(text).then((drafts) => st.say({ from: 'ai', text: 'Here are three ways to say it. Pick one to put it into the message; you can still edit it.', ctx: tag, card: { kind: 'drafts', drafts } }));
     return;
   }
   // with a step open, questions are about that step and what is filled in so far
   if (editorBridge.ctx && !/build|check this flow|translate|explain this flow/i.test(text)) return askNodeText(text, editorBridge.ctx());
   st.say({ from: 'user', text });
-  setTimeout(() => respond(text), 650);
+  void askFlowAssistant(text, { flow: st.flow, lang: st.lang }).then(applyReply);
 }
 
 const CHIPS: [string, string, string][] = [

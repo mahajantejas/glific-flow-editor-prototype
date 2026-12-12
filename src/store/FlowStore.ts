@@ -1,62 +1,10 @@
 import { create } from 'zustand';
 import { DEFS, msgType, replyInfo } from '../common/StepRegistry';
-import { seedAssets, sampleFlow, type Assets } from '../seed';
+import { emptyAssets, type Assets } from '../api/types';
 import { translatables } from '../common/FlowEngine';
+import { blankFlow, clone, makeNode, syncExits, uid, type AiOp, type ChatMsg, type Flow, type FlowNode, type Revision } from '../common/FlowModel';
 
-export type Exit = { id: string; name: string; to: string | null };
-export type AiMark = { kind: 'added' | 'changed' | 'removed'; prev?: { type: string; config: Record<string, any>; exits: Exit[] } };
-export type FlowNode = {
-  id: string;
-  type: string;
-  config: Record<string, any>;
-  x: number;
-  y: number;
-  exits: Exit[];
-  ai?: AiMark;
-};
-export type Sticky = { id: string; x: number; y: number; title: string; body: string; color: string };
-export type Flow = {
-  id: string;
-  name: string;
-  keywords: string;
-  description: string;
-  channel: 'WhatsApp' | 'Web';
-  settings: Record<string, boolean>;
-  startId: string | null;
-  nodes: FlowNode[];
-  stickies: Sticky[];
-  i18n: Record<string, Record<string, string>>;
-  /** The default-language text each translation was made from. When it no longer matches, the translation is out of date. */
-  i18nSrc?: Record<string, Record<string, string>>;
-};
-export type ChatMsg = { id: string; from: 'ai' | 'user'; text?: string; card?: any; ctx?: string };
-export type Revision = { id: string; at: number; label: string; by: string; flow: Flow };
-
-export const uid = () => Math.random().toString(16).slice(2, 6);
-const clone = <T,>(v: T): T => structuredClone(v);
-
-/** Recompute a node's exits from its config, keeping existing connections. */
-export function syncExits(n: FlowNode) {
-  const names = DEFS[n.type].exits(n.config);
-  const old = n.exits || [];
-  const sameLen = old.length === names.length;
-  n.exits = names.map((name, i) => {
-    const hit = old.find((e) => e.name === name) || (sameLen ? old[i] : undefined);
-    return { id: hit?.id || uid(), name, to: hit?.to ?? null };
-  });
-}
-
-export function makeNode(type: string, x = 0, y = 0, config: Record<string, any> = {}): FlowNode {
-  const n: FlowNode = { id: uid(), type, config: { ...clone(DEFS[type].defaults || {}), ...config }, x, y, exits: [] };
-  syncExits(n);
-  return n;
-}
-
-export type AiOp =
-  | { op: 'add'; node: FlowNode }
-  | { op: 'update'; id: string; config: Record<string, any> }
-  | { op: 'connect'; from: string; exit: string; to: string }
-  | { op: 'remove'; id: string };
+export * from '../common/FlowModel';
 
 type State = {
   flow: Flow;
@@ -133,7 +81,8 @@ export function rememberSource(f: Flow, lang: string, keys: string[]) {
 }
 
 export const useStore = create<State>((set, get) => ({
-  flow: sampleFlow(makeNode),
+  // Filled in from the mock data layer before the first render (see src/index.tsx).
+  flow: blankFlow('Untitled flow', ''),
   past: [],
   future: [],
   revisions: [],
@@ -143,7 +92,7 @@ export const useStore = create<State>((set, get) => ({
   side: 'assistant',
   askTick: 0,
   phone: false,
-  assets: seedAssets(),
+  assets: emptyAssets(),
   chat: [],
   focusTick: 0,
   editing: null,

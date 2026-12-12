@@ -3,9 +3,10 @@ import { Assistant } from './containers/Flow/FlowAssistant/FlowAssistant';
 import { CanvasDirection } from './containers/Flow/FlowCanvas/FlowCanvas';
 import { validate } from './common/FlowEngine';
 import { NodeEditor } from './containers/Flow/NodeEditor/NodeEditor';
-import { makeNode, useStore } from './store/FlowStore';
+import { useStore } from './store/FlowStore';
 import { Phone } from './components/simulator/Simulator';
-import { bigFlow, emptyFlow, LANGS, sampleFlow } from './seed';
+import { getSampleFlow } from './api';
+import type { SampleFlowId } from './api/types';
 import { exportFlow, FlowSettings, ImportDialog, IssuesPanel, PublishDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
 import glificMark from './assets/images/glific-mark.png';
 import { Button, Chip, Icon, Pop } from './components/UI/UI';
@@ -17,7 +18,7 @@ function Header() {
   const set = useStore((s) => s.set);
   const [more, setMore] = useState(false);
   const [dlg, setDlg] = useState<'settings' | 'translate' | 'publish' | 'import' | null>(null);
-  const load = (f: ReturnType<typeof emptyFlow>) => { useStore.setState({ flow: f, past: [], future: [], revisions: [], selectedId: null, published: null, chat: [] }); setMore(false); };
+  const load = async (id: SampleFlowId) => { const f = await getSampleFlow(id); useStore.setState({ flow: f, past: [], future: [], revisions: [], selectedId: null, published: null, chat: [] }); setMore(false); };
   const publishedAt = useStore((s) => s.publishedAt);
   const side = useStore((s) => s.side);
   const lang = useStore((s) => s.lang);
@@ -48,9 +49,9 @@ function Header() {
             ['Reset flow count', () => setMore(false)],
             ['Share Responder Link', () => setMore(false)],
             ['—', null],
-            ['Load sample: Registration', () => load(sampleFlow(makeNode))],
-            ['Load sample: large survey', () => load(bigFlow(makeNode))],
-            ['Start with an empty flow', () => load(emptyFlow())],
+            ['Load sample: Registration', () => load('registration')],
+            ['Load sample: large survey', () => load('large-survey')],
+            ['Start with an empty flow', () => load('empty')],
           ].map(([label, fn], i) => (fn ? <button key={i} className="block w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={fn as any}>{label as string}</button> : <div key={i} className="my-1 border-t border-line" />))}
         </Pop>
       </div>
@@ -148,11 +149,12 @@ function GlobalRail() {
 
 function LangBar() {
   const lang = useStore((s) => s.lang);
+  const langs = useStore((s) => s.assets.languages);
   const set = useStore((s) => s.set);
   return (
     <div className="flex shrink-0 items-center gap-1 border-b border-line bg-white px-3 py-1 text-[12px]">
       <Icon name="Languages" size={13} className="text-mute" />
-      {['base', ...LANGS].map((l) => (
+      {['base', ...langs].map((l) => (
         <button key={l} className={`rounded-md px-2 py-0.5 ${lang === l ? 'bg-hover font-semibold text-brand' : 'text-mute hover:text-ink'}`} onClick={() => set({ lang: l })} data-testid={`lang-${l}`}>
           {l === 'base' ? 'Default' : l}
         </button>

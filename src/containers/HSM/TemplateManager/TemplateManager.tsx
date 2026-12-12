@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../../../store/FlowStore';
 import { LIMITS } from '../../../common/StepRegistry';
-import { LANGS, type Template, type TplButton, type TplStatus } from '../../../seed';
+import { deleteTemplate, saveTemplate } from '../../../api';
+import type { Template, TplButton, TplStatus } from '../../../api/types';
 import { Button, Icon } from '../../../components/UI/UI';
 
 const STATUS: Record<TplStatus, { c: string; bg: string; icon: string; what: string }> = {
@@ -85,6 +86,7 @@ function problemsOf(t: Template, existing: string[], editing: boolean): string[]
 function Wizard({ start, editing, onDone, onBack }: { start: Template; editing: boolean; onDone: (name: string) => void; onBack: () => void }) {
   const templates = useStore((s) => s.assets.templates);
   const mut = useStore((s) => s.mutAssets);
+  const LANGS = useStore((s) => s.assets.languages);
   const [t, setT] = useState<Template>(start);
   const set = (p: Partial<Template>) => setT((x) => ({ ...x, ...p }));
   const n = varCount(t.body);
@@ -94,6 +96,7 @@ function Wizard({ start, editing, onDone, onBack }: { start: Template; editing: 
   const submit = () => {
     const next: Template = { ...t, status: 'Pending', reason: undefined, submittedAt: Date.now(), decidedAt: undefined };
     mut((a) => { const i = a.templates.findIndex((x) => x.name === t.name); if (i >= 0) a.templates[i] = next; else a.templates.unshift(next); });
+    void saveTemplate(next);
     onDone(t.name);
   };
   const L = ({ children, opt }: { children: React.ReactNode; opt?: boolean }) => <label className="mb-1 flex items-center gap-1.5 text-[12.5px] font-semibold">{children}{opt ? <span className="rounded bg-line/60 px-1.5 py-px text-[10px] font-medium text-mute">Optional</span> : <span className="rounded bg-red/10 px-1.5 py-px text-[10px] font-semibold text-red">Required</span>}</label>;
@@ -173,6 +176,7 @@ function Wizard({ start, editing, onDone, onBack }: { start: Template; editing: 
 function Detail({ name, onUse, onEdit }: { name: string; onUse: (n: string) => void; onEdit: (t: Template) => void }) {
   const t = useStore((s) => s.assets.templates.find((x) => x.name === name));
   const mut = useStore((s) => s.mutAssets);
+  const LANGS = useStore((s) => s.assets.languages);
   const [adding, setAdding] = useState(false);
   const [lang, setLang] = useState('');
   const [body, setBody] = useState('');
@@ -209,7 +213,7 @@ function Detail({ name, onUse, onEdit }: { name: string; onUse: (n: string) => v
         {t.status === 'Approved' && <Button size="sm" onPress={() => onUse(t.name)} data-testid="tpl-use">Use in this message</Button>}
         {(t.status === 'Rejected' || t.status === 'Failed') && <Button size="sm" onPress={() => onEdit(t)} data-testid="tpl-fix">{t.status === 'Failed' ? 'Submit again' : 'Edit and resubmit'}</Button>}
         {t.status === 'Pending' && <Button size="sm" variant="outline" onPress={() => onUse(t.name)}>Use anyway (sends after approval)</Button>}
-        {t.status !== 'Deleted' && <Button size="sm" variant="danger-soft" onPress={() => upd((x) => { x.status = 'Deleted'; x.decidedAt = Date.now(); })}>Delete</Button>}
+        {t.status !== 'Deleted' && <Button size="sm" variant="danger-soft" onPress={() => { upd((x) => { x.status = 'Deleted'; x.decidedAt = Date.now(); }); void deleteTemplate(name); }}>Delete</Button>}
       </div>
       {t.status === 'Pending' && (
         <div className="mt-3 rounded-xl border border-dashed border-ink/30 p-2.5 text-[12px]">
@@ -231,7 +235,7 @@ function Detail({ name, onUse, onEdit }: { name: string; onUse: (n: string) => v
               <textarea className="fld" rows={4} value={body} placeholder={`Translate: ${t.body}`} onChange={(e) => setBody(e.target.value)} data-testid="tpl-lang-body" />
               {body && varCount(body) !== varCount(t.body) && <div className="mt-1 text-[12px] text-amber">Keep the same variables as the original ({varCount(t.body)}): {Array.from({ length: varCount(t.body) }, (_, i) => `{{${i + 1}}}`).join(' ')}</div>}
               <div className="mt-2 flex gap-1.5">
-                <Button size="sm" isDisabled={!lang || !body.trim() || varCount(body) !== varCount(t.body)} onPress={() => { upd((x) => void x.langs.push({ lang, body, status: 'Pending' })); setAdding(false); setLang(''); setBody(''); }} data-testid="tpl-lang-submit">Submit for approval</Button>
+                <Button size="sm" isDisabled={!lang || !body.trim() || varCount(body) !== varCount(t.body)} onPress={() => { upd((x) => void x.langs.push({ lang, body, status: 'Pending' })); void saveTemplate({ name, langs: [...t.langs, { lang, body, status: 'Pending' }] }); setAdding(false); setLang(''); setBody(''); }} data-testid="tpl-lang-submit">Submit for approval</Button>
                 <Button size="sm" variant="tertiary" onPress={() => setAdding(false)}>Cancel</Button>
               </div>
               <div className="hlp">Each language is reviewed separately. Contacts get the version matching their language; others get {t.language}.</div>

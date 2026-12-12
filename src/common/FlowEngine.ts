@@ -1,8 +1,8 @@
 // Simulator, validation, auto-layout, plain-language summary, mock analytics and Glific JSON export.
 import dagre from '@dagrejs/dagre';
-import type { Flow, FlowNode } from '../store/FlowStore';
+import type { Flow, FlowNode } from './FlowModel';
 import { DEFS, FUNCTIONS, isRouter, listSections, OPERATORS, replyInfo, replyMode, type Rule } from './StepRegistry';
-import type { Assets } from '../seed';
+import type { Assets } from '../api/types';
 
 /* ---------------- shared helpers ---------------- */
 /** Translations whose default-language text has changed since they were written. */
