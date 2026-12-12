@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  --font-sans: "Heebo", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #119656;
+  --color-ink: #073f24;
+  --color-page: #f8faf5;
+  --color-hover: #edf6f2;
+  --color-tint: #d1e5d2;
+  --color-line: #e0e0e0;
+  --color-mute: #6b7280;
+  --color-aiborder: #b9e4cc;
+  --color-amber: #d97706;
+  --color-red: #dc2626;
+}
+
+/* Glific tokens mapped onto HeroUI's theme variables */
+:root, [data-theme="light"] {
+  --accent: #119656;
+  --accent-foreground: #ffffff;
+  --background: #f8faf5;
+  --foreground: #073f24;
+  --focus: #119656;
+  --link: #119656;
+  --radius: 0.75rem;
+}
+
+html, body, #root { height: 100%; }
+body { font-family: var(--font-sans); background: #f8faf5; color: #073f24; font-size: 14px; }
+
+.fld { width: 100%; border: 1.5px solid #e0e0e0; border-radius: 0.6rem; background: #fff; padding: 6px 10px; font-size: 13px; outline: none; color: #073f24; }
+.fld:focus { border-color: #119656; }
+.fld:read-only { background: #f3f4f1; color: #6b7280; }
+textarea.fld { resize: vertical; line-height: 1.45; }
+select.fld { appearance: auto; }
+.lbl { font-size: 12px; font-weight: 500; color: #073f24; margin-bottom: 3px; display: block; }
+.hlp { font-size: 11.5px; color: #6b7280; margin-top: 3px; line-height: 1.4; }
+.ai-btn { background: #fff; border: 1px solid #b9e4cc; color: #119656; border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.ai-btn:hover { background: #edf6f2; }
+.ib { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; color: #6b7280; cursor: pointer; }
+.ib:hover { background: #edf6f2; color: #073f24; }
+[data-tip] { position: relative; }
+[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #073f24; color: #fff; font-size: 11px; font-weight: 400; padding: 3px 7px; border-radius: 5px; white-space: nowrap; z-index: 60; pointer-events: none; }
+
+.react-flow__handle { width: 11px; height: 11px; background: #fff; border: 2px solid #119656; }
+.react-flow__handle.unlinked { border-color: #d97706; }
+.react-flow__edge-path { stroke: #8fb5a2; stroke-width: 1.6; }
+.react-flow__edge.selected .react-flow__edge-path { stroke: #119656; stroke-width: 2.4; }
+.react-flow__node { cursor: default; }
+.wa-bg { background: #0b3d2c; }
+.wa-in { background: #ffffff; }
+.wa-out { background: #e4f7b0; }
+@keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.pop { animation: pop .18s ease-out; }
+
+/* HeroUI fields sit on white panels here, so give them the same visible outline as Glific's inputs */
+.select__trigger { border: 1.5px solid #e0e0e0; box-shadow: none; background: #fff; border-radius: 0.6rem; }
+.select__trigger:hover, .select__trigger[data-focus-visible] { border-color: #119656; }
+.checkbox__control { box-shadow: inset 0 0 0 1.5px #9db3a7; }
+.checkbox[data-selected] .checkbox__control, .checkbox__content[data-selected] .checkbox__control { box-shadow: none; }
+.tabs__tab { white-space: nowrap; }
+
+/* connections: bigger, clearer handles and reconnect anchors */
+.react-flow__handle { width: 13px; height: 13px; border-width: 2.5px; transition: transform .1s; }
+.react-flow__handle-bottom:hover, .react-flow__handle.connectingto, .react-flow__handle.valid { transform: translate(-50%, 50%) scale(1.5); background: #119656; }
+.react-flow__handle-top { width: 46px; height: 10px; border-radius: 6px; border-color: #9db3a7; top: -6px; }
+.react-flow__handle-top.connectingto, .react-flow__handle-top.valid { transform: translate(-50%, 0) scale(1.2); background: #119656; border-color: #119656; }
+.react-flow__edgeupdater { cursor: grab; }
+[data-tip]:hover::after { z-index: 2000; }
+
+/* tooltips for the right-edge rail open to the left so they stay on screen */
+.tip-l[data-tip]:hover::after { top: 50%; left: auto; right: calc(100% + 6px); transform: translateY(-50%); }
+
+/* the two steps joined by a highlighted connection */
+.react-flow__node.edge-end > div { outline: 3px solid #119656; outline-offset: 3px; }
+
+/* while the template workspace is open the step editor steps aside, so there is never a window on top of a window */
+body.tpl-open [data-testid='editor'] { visibility: hidden; }
