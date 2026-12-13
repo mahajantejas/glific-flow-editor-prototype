@@ -1,10 +1,10 @@
-// Simulator, validation, auto-layout, plain-language summary, mock analytics and Glific JSON export.
+// Simulator, auto-layout, plain-language summary, mock analytics and Glific JSON export.
 import dagre from '@dagrejs/dagre';
 import { t } from 'i18next';
 import type { Flow, FlowNode } from './FlowModel';
 import { DEFS, isRouter, listSections, OPERATORS, replyInfo, replyMode, type Rule } from './StepRegistry';
 import type { Assets, SampleContact } from '../api/types';
-import { checkSavedInfo, parseSavedInfo, pathLabel } from './SavedInfo';
+import { parseSavedInfo, pathLabel } from './SavedInfo';
 
 /* ---------------- shared helpers ---------------- */
 /** Translations whose default-language text has changed since they were written. */
@@ -50,7 +50,7 @@ export function translatables(n: FlowNode): { key: string; label: string; source
 }
 
 /* ---------------- simulator ---------------- */
-export type Bubble = { from: 'bot' | 'user' | 'sys'; text: string; buttons?: string[]; nodeId?: string; warn?: boolean };
+export type Bubble = { from: 'bot' | 'user' | 'sys'; text: string; buttons?: string[]; nodeId?: string; warn?: boolean; /** A warning about this contact's data, not about the flow. */ soft?: boolean; /** Explains why the flow took the path it did; shown under the conversation. */ route?: boolean };
 export type Sim = {
   at: string | null; // node waiting for input
   bubbles: Bubble[];
@@ -60,6 +60,12 @@ export type Sim = {
   visited: string[];
   ended: boolean;
   input: string;
+  /** Where this run stopped: step id and the path taken out of it. Used to count the paths that were tried. */
+  endKey?: string;
+  /** How webhook steps answer in this run. 'real' behaves as the step is set up. */
+  webhook?: 'real' | 'ok' | 'fail';
+  /** Run straight through timed waits instead of stopping at them (scenario runs). */
+  skipWaits?: boolean;
 };
 
 /** A fresh run, as the given sample contact when there is one. */
@@ -138,12 +144,30 @@ export function matchRule(r: Rule, raw: string): boolean {
   return false;
 }
 
+export const waitMinutes = (c: Record<string, any>) => (+c.days || 0) * 1440 + (+c.hours || 0) * 60 + (+c.minutes || 0);
+/** "2 days", "1 hour 30 minutes". */
+export function waitLength(c: Record<string, any>): string {
+  const part = (n: number, one: string, many: string) => (n ? [n === 1 ? one : many] : []);
+  const d = +c.days || 0, h = +c.hours || 0, m = +c.minutes || 0;
+  return [...part(d, t('1 day'), t('{{n}} days', { n: d })), ...part(h, t('1 hour'), t('{{n}} hours', { n: h })), ...part(m, t('1 minute'), t('{{n}} minutes', { n: m }))].join(' ') || t('0 minutes');
+}
+
+/** One sentence on why a reply took the path it did, naming the reply and the rule that decided it. */
+export function routeLine(n: FlowNode, reply: string, cat: string): string {
+  const names = [...new Set(((n.config.rules || []) as Rule[]).map((r) => r.category).filter(Boolean))];
+  if (!names.length) return t("Carried on with '{{reply}}': this step accepts any reply.", { reply });
+  const list = names.length > 1 ? t('{{first}} or {{last}}', { first: names.slice(0, -1).join(', '), last: names[names.length - 1] }) : names[0];
+  if (cat === 'Other') return t("Went to Other because '{{reply}}' did not match {{list}}.", { reply, list });
+  const rule = ((n.config.rules || []) as Rule[]).find((r) => r.category === cat && matchRule(r, reply));
+  const how = OPERATORS.find((o) => o.id === rule?.op)?.label?.toLowerCase() || t('the rule');
+  return t("Went to {{cat}} because '{{reply}}' matched the rule '{{how}}{{value}}'.", { cat, reply, how, value: rule?.value ? ` ${rule.value}` : '' });
+}
+
 const byId = (f: Flow, id: string | null) => f.nodes.find((n) => n.id === id && n.ai?.kind !== 'removed');
 const exitTo = (n: FlowNode, name: string) => (n.exits.find((e) => e.name === name) || n.exits[0])?.to ?? null;
 
 function route(n: FlowNode, value: string, sim: Sim): string {
-  const hit = ((n.config.rules || []) as Rule[]).find((r) => matchRule(r, value));
-  const cat = hit?.category || 'Other';
+  const cat = ((n.config.rules || []) as Rule[]).find((r) => matchRule(r, value))?.category || 'Other';
   if (n.config.resultName) sim.results[n.config.resultName] = { value, category: cat };
   if (n.config.saveToContact && n.config.contactField) sim.contact[String(n.config.contactField).toLowerCase()] = value;
   return cat;
@@ -155,16 +179,21 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
   let cur: string | null;
   if (sim.at) {
     const w = byId(flow, sim.at)!;
-    if (timeout) {
-      sim.bubbles.push({ from: 'sys', text: t('No reply for {{timeout}}. Taking “No Response”.', { timeout: w.config.timeout }) });
+    if (w.type === 'wait_for_time') {
+      sim.bubbles.push({ from: 'sys', text: t('Jumped ahead {{duration}}.', { duration: waitLength(w.config) }), nodeId: w.id, route: true });
+      cur = exitTo(w, 'Completed');
+      if (!cur) sim.endKey = `${w.id}:Completed`;
+    } else if (timeout) {
+      sim.bubbles.push({ from: 'sys', text: t('Went to “No Response” because there was no reply for {{timeout}}.', { timeout: w.config.timeout }), nodeId: w.id, route: true });
       cur = exitTo(w, 'No Response');
+      if (!cur) sim.endKey = `${w.id}:No Response`;
     } else {
       sim.input = reply || '';
       sim.bubbles.push({ from: 'user', text: reply || '' });
       const cat = route(w, reply || '', sim);
-      sim.bubbles.push({ from: 'sys', text: w.config.resultName ? t('Matched “{{cat}}” · saved @results.{{name}}', { cat, name: w.config.resultName }) : t('Matched “{{cat}}”', { cat }), nodeId: w.id });
+      sim.bubbles.push({ from: 'sys', text: routeLine(w, reply || '', cat), nodeId: w.id, route: true });
       cur = exitTo(w, cat);
-      if (!cur) sim.bubbles.push({ from: 'sys', text: t('“{{cat}}” is not connected to anything, so the flow stops here.', { cat }), nodeId: w.id, warn: true });
+      if (!cur) { sim.endKey = `${w.id}:${cat}`; sim.bubbles.push({ from: 'sys', text: t('“{{cat}}” is not connected to anything, so the flow stops here.', { cat }), nodeId: w.id, warn: true }); }
     }
     sim.at = null;
   } else {
@@ -194,14 +223,19 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
         const media = (c.attachments || []).length && !im && !tpl ? `📎 ${c.attachments[0].type.replace(' URL', '')}` : '';
         if (!text && !media) sys(t('Empty message skipped'), true);
         else say([text, media].filter(Boolean).join('\n'), btns.length ? { buttons: btns } : {});
-        if (!im) for (const label of filled.empty) sys(t('{{label}} is empty for this contact and has no fallback, so nothing is sent in its place.', { label }), true);
+        if (!im) for (const label of filled.empty) sim.bubbles.push({ from: 'sys', text: t('{{label}} is empty for this contact and has no fallback, so nothing is sent in its place.', { label }), nodeId: n.id, warn: true, soft: true });
         break;
       }
       case 'send_broadcast': sys(t('Message sent to staff: {{names}}', { names: (c.contacts || []).join(', ') || t('nobody') })); break;
       case 'wait_for_response':
         sim.at = n.id;
         return sim;
-      case 'wait_for_time': sys(t('Waits {{days}}d {{hours}}h {{minutes}}m (skipped in preview)', { days: c.days || 0, hours: c.hours || 0, minutes: c.minutes || 0 })); break;
+      case 'wait_for_time':
+        if (!waitMinutes(c)) break;
+        if (sim.skipWaits) { sys(t('Jumped ahead {{duration}}.', { duration: waitLength(c) })); break; }
+        sys(t('Waits {{duration}} here.', { duration: waitLength(c) }));
+        sim.at = n.id;
+        return sim;
       case 'wait_for_result': sys(t('Waits for an external result (skipped in preview)')); break;
       case 'add_contact_groups': sim.groups = [...new Set([...sim.groups, ...(c.collections || [])])]; sys(t('Added to {{names}}', { names: (c.collections || []).join(', ') })); break;
       case 'remove_contact_groups': sim.groups = c.all ? [] : sim.groups.filter((g) => !(c.collections || []).includes(g)); sys(c.all ? t('Removed from all collections') : t('Removed from {{names}}', { names: (c.collections || []).join(', ') })); break;
@@ -214,9 +248,9 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
       case 'call_webhook': {
         let okJson = true;
         try { JSON.parse(c.body || '{}'); } catch { okJson = false; }
-        const good = !!c.url && okJson;
+        const good = sim.webhook === 'ok' ? true : sim.webhook === 'fail' ? false : !!c.url && okJson;
         if (c.resultName) sim.results[c.resultName] = { value: good ? '200' : '400', category: good ? 'Success' : 'Failure' };
-        sys(good ? t('Webhook {{method}} {{url}} → 200 (sample response)', { method: c.method, url: c.url }) : !c.url ? t('Webhook failed: no URL or function set') : t('Webhook failed: request body is not valid JSON'), !good);
+        sys(sim.webhook === 'ok' ? t('Webhook: pretended it worked.') : sim.webhook === 'fail' ? t('Webhook: pretended it failed.') : good ? t('Webhook {{method}} {{url}} → 200 (sample response)', { method: c.method, url: c.url }) : !c.url ? t('Webhook failed: no URL or function set') : t('Webhook failed: request body is not valid JSON'), !good);
         out = good ? 'Success' : 'Failure';
         break;
       }
@@ -241,6 +275,7 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
       }
     }
     const next = exitTo(n, out);
+    if (!next) sim.endKey = `${n.id}:${out}`;
     if (!next && isRouter(n.type)) sys(t('“{{out}}” is not connected, so the flow stops here.', { out }), true);
     cur = next;
   }
@@ -250,9 +285,7 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
   return sim;
 }
 
-/* ---------------- validation ---------------- */
-export type Issue = { id: string; level: 'error' | 'warning'; nodeId?: string; text: string; fix?: string; /** The flow cannot be published until this is fixed. */ blocking?: boolean };
-
+/* ---------------- reachability ---------------- */
 export function reachable(flow: Flow): Set<string> {
   const seen = new Set<string>();
   const stack = flow.startId ? [flow.startId] : [];
@@ -263,39 +296,6 @@ export function reachable(flow: Flow): Set<string> {
     for (const e of flow.nodes.find((n) => n.id === id)?.exits || []) if (e.to) stack.push(e.to);
   }
   return seen;
-}
-
-export function validate(flow: Flow, lang: string, assets: Assets): Issue[] {
-  const out: Issue[] = [];
-  const add = (level: Issue['level'], nodeId: string | undefined, text: string, fix?: string) => out.push({ id: `${nodeId}-${out.length}`, level, nodeId, text, fix });
-  if (!flow.nodes.length) add('error', undefined, t('This flow has no steps yet.'));
-  const first = flow.nodes.find((n) => n.id === flow.startId);
-  if (first && !['send_msg', 'send_interactive_msg'].includes(first.type)) add('warning', first.id, t('The flow does not start by sending a message. Contacts get nothing right after they join.'));
-  const seen = reachable(flow);
-  for (const n of flow.nodes) {
-    const d = DEFS[n.type];
-    for (const p of d.check?.(n.config) || []) add('error', n.id, `${d.title}: ${p}`);
-    if (!seen.has(n.id)) add('warning', n.id, t('{{title}} is not connected to the flow, so nobody will reach it.', { title: d.title }));
-    if (isRouter(n.type)) {
-      for (const e of n.exits) if (!e.to) add(e.name === 'Other' ? 'warning' : 'error', n.id, t('{{title}}: the “{{name}}” path leads nowhere.', { title: d.title, name: e.name }), e.name === 'Other' ? 'other' : undefined);
-      const rules = (n.config.rules || []) as Rule[];
-      for (const r of rules) {
-        const v = (r.value || '').trim().toLowerCase();
-        if (r.op === 'has_any_word' && ['yes', 'no'].includes(v)) add('warning', n.id, t('{{title}}: only “{{v}}” is accepted. Replies such as “{{short}}” or “{{alt}}” will fall into Other.', { title: d.title, v, short: v[0], alt: v === 'yes' ? 'haan' : 'nahi' }), 'synonyms');
-        if (OPERATORS.find((o) => o.id === r.op)?.args && !v) add('error', n.id, t('{{title}}: a rule has no value.', { title: d.title }));
-      }
-    }
-  }
-  // saved info that no longer exists stops publishing; saved info that may be empty is a warning
-  for (const p of checkSavedInfo(flow, assets)) { add(p.level, p.nodeId, p.text); out[out.length - 1].blocking = p.level === 'error'; }
-  if (lang !== 'base') {
-    const tr = flow.i18n[lang] || {};
-    for (const n of flow.nodes) {
-      const missing = translatables(n).filter((t) => !tr[t.key]).length;
-      if (missing) add('warning', n.id, missing > 1 ? t('{{title}}: {{n}} items not translated to {{language}}.', { title: DEFS[n.type].title, n: missing, language: lang }) : t('{{title}}: {{n}} item not translated to {{language}}.', { title: DEFS[n.type].title, n: missing, language: lang }), 'translate');
-    }
-  }
-  return out;
 }
 
 /* ---------------- layout ---------------- */

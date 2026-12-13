@@ -180,7 +180,7 @@ step id and get the same groups and items.
   result (`@results.session.mentor.name` with no sample response) is trusted, not flagged.
 - **Asked later / on a different path.** Shown greyed out in the picker with the reason. A chip already pointing
   at such an item is shown like a may-be-empty chip and raises the same warning.
-- **Publish.** A broken chip disables the Publish button. Other errors keep the existing "Publish anyway".
+- **Going live.** A broken chip is a "Must fix" item and stops the flow going live. A chip that may be empty is only "Worth a look". See [publish-journey.md](publish-journey.md).
 - **Empty values.** In previews an empty value shows "(empty)". When the simulator saves a value somewhere
   (a contact field, a flow variable) an empty one is saved as nothing, not as the word.
 - **Webhook body.** Opens in the text view, because it is JSON; the chip view is one click away.

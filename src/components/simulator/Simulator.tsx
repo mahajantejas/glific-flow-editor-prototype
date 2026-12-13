@@ -1,8 +1,8 @@
-// Preview that really runs the draft flow (no publish needed to test).
+// Preview that really runs the draft flow: trying needs no keyword and attaches nothing to the flow.
 // Two skins (a WhatsApp-style phone and a web-chat widget) and two views (what the contact sees, and a log of what the flow does behind it).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from 'i18next';
-import { newSim, stepSim, type Bubble, type Sim } from '../../common/FlowEngine';
+import { newSim, stepSim, waitLength, type Bubble, type Sim } from '../../common/FlowEngine';
 import { nodeOf, useStore } from '../../store/FlowStore';
 import { DEFS } from '../../common/StepRegistry';
 import { Icon } from '../UI/UI';
@@ -10,7 +10,7 @@ import { PreviewAs } from '../UI/SavedInfo';
 
 type Skin = 'wa' | 'web';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-/** WhatsApp formatting, with values that came out empty highlighted so they are noticed before publishing. */
+/** WhatsApp formatting, with values that came out empty highlighted so they are noticed before the flow goes live. */
 const rich = (s: string) => esc(s).replaceAll(esc(t('(empty)')), `<mark class="si-empty">${esc(t('(empty)'))}</mark>`).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
 const clock = (i: number) => { const m = 41 + Math.floor(i / 2); return `10:${String(m % 60).padStart(2, '0')}`; };
 
@@ -81,23 +81,43 @@ function WebSkin({ name, children, footer }: { name: string; children: ReactNode
   );
 }
 
+/** What the open preview has covered so far. Read when it closes, to record that the draft was tried. */
+const progress = { ends: new Set<string>(), used: false, stale: false };
+
+/** Close the preview. If the draft was really tried, record it, with the paths that were covered. */
+export function endTry() {
+  const st = useStore.getState();
+  const run = st.tryRun;
+  if (run && progress.used && !progress.stale && st.pub.hasDraft) st.addTry({ kind: run.kind === 'whatsapp' ? 'whatsapp' : 'editor', pathKeys: [...progress.ends], language: st.lang === 'base' ? undefined : st.lang });
+  st.set({ tryRun: null });
+}
+
+type WebhookMode = NonNullable<Sim['webhook']>;
+
 export function Phone({ onClose }: { onClose?: () => void }) {
   const flow = useStore((s) => s.flow);
   const assets = useStore((s) => s.assets);
   const select = useStore((s) => s.select);
+  const run = useStore((s) => s.tryRun);
+  const onWhatsApp = run?.kind === 'whatsapp';
   const contact = useStore((s) => s.sampleContacts.find((c) => c.id === s.previewContactId));
-  const [sim, setSim] = useState<Sim>(() => stepSim(flow, newSim(contact), assets));
+  const [webhook, setWebhook] = useState<WebhookMode>('real');
+  // every run starts with a clean sample contact; a replay sends a saved conversation up to where it stopped
+  const begin = (mode: WebhookMode = webhook) => (run?.replay || []).reduce((acc, r) => (acc.at ? stepSim(flow, acc, assets, r.text, r.timeout) : acc), stepSim(flow, { ...newSim(contact), webhook: mode, skipWaits: !!run?.replay }, assets));
+  const [sim, setSim] = useState<Sim>(() => begin());
   const [text, setText] = useState('');
   const [stale, setStale] = useState(false);
-  const [skin, setSkin] = useState<Skin>(flow.channel === 'Web' ? 'web' : 'wa');
+  const [skin, setSkin] = useState<Skin>(run?.kind === 'web' || (flow.channel === 'Web' && !onWhatsApp) ? 'web' : 'wa');
   const [showLogs, setShowLogs] = useState(false);
   const logEnd = useRef<HTMLDivElement>(null);
   const startedWith = useRef(flow);
   const startedAs = useRef(contact);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (startedWith.current !== flow) setStale(true);
+    if (startedWith.current !== flow) { setStale(true); progress.stale = true; }
   }, [flow]);
+  useEffect(() => { progress.ends.clear(); progress.used = false; progress.stale = false; }, []);
+  useEffect(() => { if (sim.endKey) progress.ends.add(sim.endKey); if (sim.bubbles.some((b) => b.from === 'user') || (sim.ended && sim.bubbles.some((b) => b.from === 'bot'))) progress.used = true; }, [sim]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
     logEnd.current?.scrollIntoView({ block: 'end' });
@@ -105,29 +125,39 @@ export function Phone({ onClose }: { onClose?: () => void }) {
     if (sim.at) select(sim.at);
     else if (last?.nodeId) select(last.nodeId);
   }, [sim, showLogs, skin]); // eslint-disable-line
-  const restart = () => {
+  const restart = (mode: WebhookMode = webhook) => {
+    if (startedWith.current !== flow) { progress.ends.clear(); progress.used = false; }
     startedWith.current = flow;
+    progress.stale = false;
     setStale(false);
-    setSim(stepSim(flow, newSim(contact), assets));
+    setSim(begin(mode));
   };
   // a different sample contact means a different conversation
   useEffect(() => { if (startedAs.current !== contact) { startedAs.current = contact; restart(); } }, [contact]); // eslint-disable-line
+  useEffect(() => { if (run?.replay) restart(); }, [run?.replay]); // eslint-disable-line
   // answers given here become the sample values the picker shows
   useEffect(() => { useStore.setState({ lastAnswers: sim.results }); }, [sim.results]);
-  const send = (t: string) => {
-    if (!t.trim() || !sim.at) return;
-    setSim(stepSim(flow, sim, assets, t));
+  const waiting = nodeOf(flow, sim.at);
+  const timed = waiting?.type === 'wait_for_time'; // paused at a timed wait: nothing to type, only to jump ahead
+  const send = (msg: string) => {
+    if (!msg.trim() || !sim.at || timed) return;
+    if (onWhatsApp && msg.trim().toUpperCase() === 'STOP TEST') return (onClose ?? endTry)();
+    setSim(stepSim(flow, sim, assets, msg));
     setText('');
   };
-  const waiting = nodeOf(flow, sim.at);
+  const canReply = !!sim.at && !timed;
+  const hasWebhook = flow.nodes.some((n) => n.type === 'call_webhook');
   const name = 'Protsahan';
-  const chat = sim.bubbles.map((b, i) => [b, i] as const).filter(([b]) => b.from !== 'sys');
+  // the conversation, plus one quiet line wherever the flow chose a path or stopped
+  const intro: Bubble[] = onWhatsApp ? [{ from: 'bot', text: t('You are trying a draft of {{flow}}. Only you can see this. Send STOP TEST to leave.', { flow: flow.name }) }] : [];
+  const chat = [...intro, ...sim.bubbles].map((b, i) => [b, i] as const).filter(([b]) => b.from !== 'sys' || b.route || (b.warn && !b.soft));
+  const quiet = (b: Bubble, i: number, cls: string) => <div key={i} className={`mx-auto my-1 max-w-[92%] cursor-pointer text-center text-[10.5px] leading-snug italic ${b.warn ? 'font-medium text-[#92400e]' : cls}`} onClick={() => b.nodeId && select(b.nodeId, true)} data-testid={b.warn ? 'stop-line' : 'route-line'}>{b.text}</div>;
   const tap = (o: string) => (o.startsWith('↗') ? undefined : send(o.startsWith('📍') ? '[location]' : o));
-  const placeholder = sim.ended ? t('Flow ended') : sim.at ? (skin === 'wa' ? t('Message') : t('Type a message…')) : t('Flow ended');
-  const input = (cls: string) => <input className={cls} placeholder={placeholder} disabled={!sim.at} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(text)} data-testid="phone-input" />;
+  const placeholder = sim.ended ? t('Flow ended') : timed ? t('Waiting…') : sim.at ? (skin === 'wa' ? t('Message') : t('Type a message…')) : t('Flow ended');
+  const input = (cls: string) => <input className={cls} placeholder={placeholder} disabled={!canReply} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(text)} data-testid="phone-input" />;
   const media = (['image', 'audio', 'location'] as const).map((m) => [m, m === 'image' ? 'Camera' : m === 'audio' ? 'Mic' : 'MapPin', m === 'image' ? t('Send a photo') : m === 'audio' ? t('Send a voice note') : t('Share location')] as const);
 
-  const waChat = chat.map(([b, i]) => (
+  const waChat = chat.map(([b, i]) => b.from === 'sys' ? quiet(b, i, 'text-black/55') : (
     <div key={i} className={`my-1 flex ${b.from === 'user' ? 'justify-end' : ''}`} data-testid={`bubble-${b.from}`}>
       <div className="max-w-[86%]">
         <div className={`relative cursor-pointer px-2 pt-1 pb-[3px] text-[12.5px] leading-snug text-[#111b21] shadow-[0_1px_.5px_rgba(0,0,0,.18)] ${b.from === 'user' ? 'rounded-lg rounded-tr-none bg-[#d9fdd3]' : 'rounded-lg rounded-tl-none bg-white'}`} onClick={() => b.nodeId && select(b.nodeId, true)}>
@@ -135,7 +165,7 @@ export function Phone({ onClose }: { onClose?: () => void }) {
           <span className="float-right mt-1.5 ml-2 flex items-center gap-0.5 text-[9.5px] text-black/45">{clock(i)}{b.from === 'user' && <Icon name="CheckCheck" size={12} color="#53bdeb" />}</span>
         </div>
         {b.buttons?.map((o) => (
-          <button key={o} className="mt-[3px] flex w-full items-center justify-center gap-1 rounded-lg bg-white py-1.5 text-center text-[12.5px] font-medium text-[#027eb5] shadow-[0_1px_.5px_rgba(0,0,0,.18)] disabled:opacity-55" disabled={!sim.at} onClick={() => tap(o)} data-testid="reply-button">{!/^[↗📍]/u.test(o) && <Icon name="Reply" size={12} />}{o}</button>
+          <button key={o} className="mt-[3px] flex w-full items-center justify-center gap-1 rounded-lg bg-white py-1.5 text-center text-[12.5px] font-medium text-[#027eb5] shadow-[0_1px_.5px_rgba(0,0,0,.18)] disabled:opacity-55" disabled={!canReply} onClick={() => tap(o)} data-testid="reply-button">{!/^[↗📍]/u.test(o) && <Icon name="Reply" size={12} />}{o}</button>
         ))}
       </div>
     </div>
@@ -145,26 +175,26 @@ export function Phone({ onClose }: { onClose?: () => void }) {
       <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-white py-1 pr-2 pl-2.5 shadow-sm">
         <Icon name="Smile" size={16} className="shrink-0 text-black/45" />
         {input('min-w-0 flex-1 bg-transparent px-1 py-0.5 text-[13px] text-black outline-none placeholder:text-black/40')}
-        {media.filter(([m]) => m !== 'audio').map(([m, icon, tip]) => <button key={m} className="shrink-0 text-black/45 hover:text-[#075e54] disabled:opacity-40" disabled={!sim.at} onClick={() => send(`[${m}]`)} data-tip={tip} aria-label={tip}><Icon name={icon} size={16} /></button>)}
+        {media.filter(([m]) => m !== 'audio').map(([m, icon, tip]) => <button key={m} className="shrink-0 text-black/45 hover:text-[#075e54] disabled:opacity-40" disabled={!canReply} onClick={() => send(`[${m}]`)} data-tip={tip} aria-label={tip}><Icon name={icon} size={16} /></button>)}
       </div>
-      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#00a884] disabled:opacity-50" disabled={!sim.at} onClick={() => (text.trim() ? send(text) : send('[audio]'))} aria-label={text.trim() ? t('Send') : t('Send a voice note')} data-tip={text.trim() ? undefined : t('Send a voice note')} data-testid="phone-send"><Icon name={text.trim() ? 'SendHorizontal' : 'Mic'} size={15} color="#fff" /></button>
+      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#00a884] disabled:opacity-50" disabled={!canReply} onClick={() => (text.trim() ? send(text) : send('[audio]'))} aria-label={text.trim() ? t('Send') : t('Send a voice note')} data-tip={text.trim() ? undefined : t('Send a voice note')} data-testid="phone-send"><Icon name={text.trim() ? 'SendHorizontal' : 'Mic'} size={15} color="#fff" /></button>
     </div>
   );
 
-  const webChat = chat.map(([b, i]) => (
+  const webChat = chat.map(([b, i]) => b.from === 'sys' ? quiet(b, i, 'text-mute') : (
     <div key={i} className={`my-1.5 flex items-end gap-1.5 ${b.from === 'user' ? 'justify-end' : ''}`} data-testid={`bubble-${b.from}`}>
       {b.from === 'bot' && <span className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-hover"><Icon name="Bot" size={12} color="#119656" /></span>}
       <div className="max-w-[82%]">
         <div className={`cursor-pointer px-3 py-1.5 text-[12.5px] leading-snug break-words whitespace-pre-wrap ${b.from === 'user' ? 'rounded-2xl rounded-br-md bg-brand text-white' : 'rounded-2xl rounded-bl-md bg-[#f0f3f1] text-ink'}`} onClick={() => b.nodeId && select(b.nodeId, true)} dangerouslySetInnerHTML={{ __html: rich(b.text) }} />
-        {b.buttons && <div className="mt-1.5 flex flex-wrap gap-1">{b.buttons.map((o) => <button key={o} className="rounded-full border border-brand bg-white px-2.5 py-1 text-[12px] font-medium text-brand hover:bg-hover disabled:opacity-50" disabled={!sim.at} onClick={() => tap(o)} data-testid="reply-button">{o}</button>)}</div>}
+        {b.buttons && <div className="mt-1.5 flex flex-wrap gap-1">{b.buttons.map((o) => <button key={o} className="rounded-full border border-brand bg-white px-2.5 py-1 text-[12px] font-medium text-brand hover:bg-hover disabled:opacity-50" disabled={!canReply} onClick={() => tap(o)} data-testid="reply-button">{o}</button>)}</div>}
       </div>
     </div>
   ));
   const webFooter = (
     <div className="mx-2.5 mb-1.5 flex shrink-0 items-center gap-1 rounded-full border border-line bg-white py-1 pr-1 pl-3 focus-within:border-brand">
       {input('min-w-0 flex-1 bg-transparent py-0.5 text-[13px] outline-none placeholder:text-mute')}
-      <button className="shrink-0 p-1 text-mute hover:text-brand disabled:opacity-40" disabled={!sim.at} onClick={() => send('[image]')} data-tip={t('Attach a file')} aria-label={t('Attach a file')}><Icon name="Paperclip" size={15} /></button>
-      <button className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand disabled:opacity-40" disabled={!sim.at || !text.trim()} onClick={() => send(text)} aria-label={t('Send')} data-testid="phone-send"><Icon name="ArrowUp" size={14} color="#fff" /></button>
+      <button className="shrink-0 p-1 text-mute hover:text-brand disabled:opacity-40" disabled={!canReply} onClick={() => send('[image]')} data-tip={t('Attach a file')} aria-label={t('Attach a file')}><Icon name="Paperclip" size={15} /></button>
+      <button className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand disabled:opacity-40" disabled={!canReply || !text.trim()} onClick={() => send(text)} aria-label={t('Send')} data-testid="phone-send"><Icon name="ArrowUp" size={14} color="#fff" /></button>
     </div>
   );
   const ended = !sim.at && <div className={`mx-auto mt-2 w-fit rounded-md px-2 py-0.5 text-[10px] ${skin === 'wa' ? 'bg-white/90 text-black/55 shadow-sm' : 'bg-page text-mute'}`}>{t('The flow has ended here')}</div>;
@@ -209,16 +239,24 @@ export function Phone({ onClose }: { onClose?: () => void }) {
       <div className="flex h-full w-[360px] shrink-0 flex-col border-l border-line bg-white" data-testid="phone">
         <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
           <Icon name="Play" size={14} />
-          <div className="flex-1 text-[13px] font-semibold">{t('Preview')} <span className="font-normal text-mute">{t('· runs your draft')}</span></div>
-          <button className={`ib !w-auto gap-1 px-1.5 text-[12px] ${showLogs ? '!bg-hover !text-brand' : ''}`} onClick={() => setShowLogs(!showLogs)} aria-pressed={showLogs} data-tip={showLogs ? undefined : t('See what the flow does at each step')} data-testid="logs-toggle"><Icon name="ScrollText" size={13} />{showLogs ? t('Hide logs') : t('Logs')}</button>
-          <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={restart} aria-label={t('Restart preview')} data-testid="phone-restart"><Icon name="RotateCcw" size={13} />{t('Restart')}</button>
-          {onClose && <button className="ib" onClick={onClose} aria-label={t('Close preview')}><Icon name="X" size={14} /></button>}
+          <div className="min-w-0 flex-1 text-[13px] font-semibold">{onWhatsApp ? t('On my WhatsApp') : t('Trying this draft')} <span className="font-normal text-mute">{onWhatsApp ? t('· simulated phone') : t('· nothing reaches real contacts')}</span></div>
+          <button className={`ib !w-auto gap-1 px-1.5 text-[12px] ${showLogs ? '!bg-hover !text-brand' : ''}`} onClick={() => setShowLogs(!showLogs)} aria-pressed={showLogs} data-tip={showLogs ? undefined : t('See everything the flow does at each step')} data-testid="logs-toggle"><Icon name="ScrollText" size={13} />{showLogs ? t('Hide details') : t('Show details')}</button>
+          <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={() => restart()} data-testid="phone-restart"><Icon name="RotateCcw" size={13} />{t('Start again')}</button>
+          {onClose && <button className="ib" onClick={onClose} aria-label={t('Finish trying')} data-testid="phone-close"><Icon name="X" size={14} /></button>}
         </div>
+        {onWhatsApp && <div className="border-b border-line bg-hover px-3 py-1.5 text-[11.5px] text-ink/80">{t('The editor follows along: the step the conversation is at is highlighted on the canvas.')}</div>}
         <PreviewAs className="border-b border-line px-3 py-1.5" />
         <div className="flex items-center gap-2 border-b border-line px-3 py-1.5"><span className="shrink-0 text-[11.5px] text-mute">{t('Show it on')}</span><Tabs value={skin} onChange={setSkin} testid="skin" options={[['wa', 'MessageCircle', t('WhatsApp')], ['web', 'Globe', t('Web chat')]]} /></div>
+        {hasWebhook && (
+          <label className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-[11.5px] text-mute">{t('Webhook steps')}
+            <select className="fld !w-auto flex-1 !py-1 text-[12px]" value={webhook} onChange={(e) => { const m = e.target.value as WebhookMode; setWebhook(m); restart(m); }} data-testid="webhook-mode">
+              <option value="real">{t('Use the real call')}</option><option value="ok">{t('Pretend it worked')}</option><option value="fail">{t('Pretend it failed')}</option>
+            </select>
+          </label>
+        )}
         {stale && (
-          <button className="bg-amber/10 px-3 py-1.5 text-left text-[12px] text-amber" onClick={restart}>
-            {t('The flow changed. Restart to test the latest version.')}
+          <button className="bg-amber/10 px-3 py-1.5 text-left text-[12px] text-[#92400e]" onClick={() => restart()} data-testid="phone-stale">
+            {t('The draft changed. Start again to try the latest.')}
           </button>
         )}
         <div className="min-h-0 flex-1 bg-[#e9ece8] p-3" data-testid="live">
@@ -226,9 +264,12 @@ export function Phone({ onClose }: { onClose?: () => void }) {
             ? <PhoneSkin name={name} footer={waFooter}>{waChat}{ended}<div ref={end} /></PhoneSkin>
             : <WebSkin name={name} footer={webFooter}>{webChat}{ended}<div ref={end} /></WebSkin>}
         </div>
-        {waiting?.config.timeoutOn && (
+        {timed && waiting && (
+          <button className="btn-quiet m-2" onClick={() => setSim(stepSim(flow, sim, assets))} data-testid="jump-ahead"><Icon name="FastForward" size={14} />{t('Jump ahead {{duration}}', { duration: waitLength(waiting.config) })}</button>
+        )}
+        {!timed && waiting?.config.timeoutOn && (
           <button className="border-t border-line px-3 py-1.5 text-left text-[12px] text-brand hover:bg-hover" onClick={() => setSim(stepSim(flow, sim, assets, '', true))}>
-            {t('⏱ Skip ahead: no reply for {{timeout}}', { timeout: waiting.config.timeout })}
+            {t('Jump ahead: no reply for {{timeout}}', { timeout: waiting.config.timeout })}
           </button>
         )}
       </div>

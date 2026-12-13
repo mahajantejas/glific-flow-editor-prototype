@@ -12,8 +12,8 @@ in `src/common/FlowEngine.ts`; `autoTranslate` in `src/containers/Flow/FlowAssis
   default text beside the field for the translation.
 - What can be translated: message text, the values rules match on, and path names.
 - **Out of date.** A translation remembers the default text it was made from. If that text changes, the
-  translation is flagged on the step and in Issues, with "Translate again" or confirm-as-still-right.
-- Missing translations for the language being viewed appear in Issues with "Auto translate".
+  translation is flagged on the step and in the readiness panel, with "Translate again" or confirm-as-still-right.
+- Missing translations for the language being viewed appear in the readiness panel with "Translate".
 
 ## Acceptance criteria
 1. Progress counts match the number of translatable texts in the flow.

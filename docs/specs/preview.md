@@ -1,6 +1,7 @@
 # Preview
 
-**Purpose.** Try the flow as a contact before publishing.
+**Purpose.** Try a draft as a contact before it goes live. Opened from the Try sheet ("Here in the editor",
+"On my WhatsApp", "Try on the web" and scenario replays); see [publish-journey.md](publish-journey.md).
 
 **Code.** `src/components/simulator/Simulator.tsx`; the run logic is `stepSim` in `src/common/FlowEngine.ts`.
 
@@ -9,7 +10,12 @@
 - Two skins: WhatsApp and web.
 - The step the contact is on is highlighted on the canvas as the conversation moves.
 - **Logs** open as a side panel: one row per step run, with the path taken and the variables set.
-- Restart begins again. A wait with a timeout offers "skip the wait".
+- After each reply a quiet line says where it went and why, for example "Went to Other because 'yess' did
+  not match Yes or No." "Show details" opens the logs.
+- A timed wait pauses with "Jump ahead 2 days". A webhook step can run for real, pretend it worked or
+  pretend it failed.
+- "Start again" begins with a clean sample contact. Closing the chat records which endings were reached.
+- If the draft changes while the chat is open, it says so and offers to start again.
 - Media-only messages appear as media with no text.
 
 ## Acceptance criteria

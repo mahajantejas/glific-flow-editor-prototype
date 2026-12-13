@@ -3,7 +3,8 @@ import { applyNodeChanges, Background, BaseEdge, Controls, EdgeLabelRenderer, ge
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from 'i18next';
 import { layout } from '../../../common/FlowEngine';
-import { nodeOf, uid, useStore, type FlowNode } from '../../../store/FlowStore';
+import { canEdit, nodeOf, uid, useStore, type FlowNode } from '../../../store/FlowStore';
+import { changedSteps } from '../../../services/Journey';
 import { DEFS, msgType, nextSteps, nodeColor } from '../../../common/StepRegistry';
 import { editorBridge } from '../FlowAssistant/FlowAssistant';
 import { VarChip } from '../NodeEditor/NodeEditor';
@@ -85,6 +86,10 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const beingAdded = useStore((s) => s.editing?.id === id && !!s.editing.isNew); // not saved yet
+  // why the step is outlined, said in words as well as colour
+  const mark = useStore((s) => (s.highlight?.stepIds.includes(id) ? s.highlight.level : null));
+  const changed = useStore((s) => changedSteps(s).has(id));
+  const noted = useStore((s) => s.pub.tried.filter((r) => r.rev === s.pub.rev).flatMap((r) => r.notes || []).filter((n) => n.stepId === id && !n.resolved).length);
   if (!node) return null;
   // a message with buttons shows as an interactive message, however it was created
   const vt = node.type === 'send_msg' || node.type === 'send_interactive_msg' ? msgType(node.config) : node.type;
@@ -103,6 +108,13 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
     >
       <Handle type="target" position={Position.Top} />
       {isStart && <div className="absolute -top-7 left-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">{t('FLOW START')}</div>}
+      {(mark || changed || noted > 0) && (
+        <div className="absolute -top-7 right-0 flex gap-1" data-testid="node-marks">
+          {mark && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold text-white ${mark === 'blocker' ? 'bg-[#b42318]' : mark === 'advisory' ? 'bg-[#b45309]' : 'bg-[#0c7742]'}`}>{mark === 'blocker' ? t('Must fix') : mark === 'advisory' ? t('Worth a look') : t('Suggestion')}</span>}
+          {changed && <span className="rounded-full bg-[#b45309] px-2 py-0.5 text-[10.5px] font-semibold text-white" data-testid="changed-label">{t('Changed')}</span>}
+          {noted > 0 && <span className="flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[10.5px] font-semibold text-white" data-testid="note-marker"><Icon name="MessageSquare" size={10} color="#fff" />{noted === 1 ? t('1 note') : t('{{n}} notes', { n: noted })}</span>}
+        </div>
+      )}
       <AiBar node={node} />
       <div className={`flex items-center gap-2 px-2.5 py-1.5 text-white ${ai ? '' : 'rounded-t-[11px]'}`} style={{ background: color }}>
         <Icon name={d.icon} size={16} color="#fff" />
@@ -189,6 +201,9 @@ function Inner() {
   const editingId = useStore((s) => s.editing?.id);
   const side = useStore((s) => s.side);
   const revCount = useStore((s) => s.revisions.length);
+  const highlight = useStore((s) => s.highlight);
+  const editable = useStore(canEdit);
+  const changed = useStore((s) => changedSteps(s));
   const [quick, setQuick] = useState<{ x: number; y: number; fx: number; fy: number; from?: string; exit?: string } | null>(null);
   const quickAt = useRef<HTMLSpanElement>(null);
   const addBtn = useRef<HTMLDivElement>(null);
@@ -200,11 +215,11 @@ function Inner() {
     setNodes((prev) => {
       const m = new Map(prev.map((n) => [n.id, n]));
       return [
-        ...flow.nodes.map((n) => ({ ...(m.get(n.id) || {}), id: n.id, type: 'step', position: { x: n.x, y: n.y }, data: {} })),
+        ...flow.nodes.map((n) => ({ ...(m.get(n.id) || {}), id: n.id, type: 'step', position: { x: n.x, y: n.y }, data: {}, className: highlight?.stepIds.includes(n.id) ? `mark-${highlight.level}` : changed.has(n.id) ? 'mark-changed' : '' })),
         ...flow.stickies.map((s) => ({ ...(m.get(s.id) || {}), id: s.id, type: 'sticky', position: { x: s.x, y: s.y }, data: {} })),
       ] as Node[];
     });
-  }, [flow]);
+  }, [flow, highlight, changed]);
   useEffect(() => {
     setNodes((ns) => ns.map((n) => (!!n.selected === (n.id === selectedId) ? n : { ...n, selected: n.id === selectedId })));
   }, [selectedId]); // not on every flow change, so a group selection survives being moved
@@ -331,6 +346,8 @@ function Inner() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
+        nodesDraggable={editable}
+        nodesConnectable={editable}
         fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
         minZoom={0.15}
         // trackpad: two fingers move the canvas, pinch (or ⌘/Ctrl + scroll) zooms
@@ -354,7 +371,7 @@ function Inner() {
           const st = useStore.getState();
           if (st.editing && st.editing.id !== n.id && editorBridge.dirty) return say(t('Save or discard the step you have open first.'));
           setPickedEdge(null);
-          useStore.setState({ selectedId: n.id, editing: { id: n.id } });
+          useStore.setState({ selectedId: n.id, editing: canEdit(st) ? { id: n.id } : null, highlight: null });
         }}
         onEdgeMouseEnter={(_, e) => setHoverEdge(e.id)}
         onEdgeMouseLeave={() => setHoverEdge(null)}
@@ -410,7 +427,7 @@ function Inner() {
             <button className="ib !w-auto gap-1 px-2 text-[12px] disabled:opacity-40" disabled={!clip} onClick={doPaste} data-testid="paste"><Icon name="ClipboardPaste" size={14} />{t('Paste')}{clip ? ` (${clip})` : ''}</button>
             <span className="mx-1 h-4 w-px bg-line" />
             <div className="relative">
-              <button className={`ib !w-auto gap-1 px-2 text-[12px] ${revs ? '!bg-hover !text-brand' : ''}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => setRevs(!revs)} aria-expanded={revs} data-testid="revisions-btn"><Icon name="History" size={14} />{t('Revisions')}{revCount > 0 && <span className="rounded-full bg-line/80 px-1.5 text-[10.5px] leading-[15px] text-ink/70">{revCount}</span>}</button>
+              <button className={`ib !w-auto gap-1 px-2 text-[12px] ${revs ? '!bg-hover !text-brand' : ''}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => setRevs(!revs)} aria-expanded={revs} data-testid="revisions-btn"><Icon name="History" size={14} />{t('Draft history')}{revCount > 0 && <span className="rounded-full bg-line/80 px-1.5 text-[10.5px] leading-[15px] text-ink/70">{revCount}</span>}</button>
               <Pop open={revs} onClose={() => setRevs(false)} className="nowheel top-full right-0 mt-2 w-[320px]"><RevisionList /></Pop>
             </div>
             <span className="mx-1 h-4 w-px bg-line" />

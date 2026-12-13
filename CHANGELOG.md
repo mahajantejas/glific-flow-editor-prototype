@@ -2,9 +2,27 @@
 
 One entry per tagged version, describing what changed in the design. Newest first.
 
-## Unreleased: variable picker
+## Unreleased: journey to live
 
-Waiting for review. This becomes `v0.3-variable-picker` once merged.
+Waiting for review. This becomes `v0.4-publish-journey` once merged.
+
+- The header now has one status pill and one main button that always says the next thing to do: fix what
+  must be fixed, try the draft, go live, share, or review and update.
+- A readiness panel replaces Issues. Only "Must fix" items stop a flow going live; "Worth a look" items and
+  AI suggestions never do. Four replies with nowhere to go show as one row, with "Fix all with AI" proposing
+  changes that do nothing until applied.
+- "Try this draft" replaces Preview: in the editor, on a simulated WhatsApp with a one-time code, by inviting
+  teammates, or with saved scenarios. No keyword is needed to try a draft.
+- Going live is a sheet in three parts, asked in full the first time only. A flow waiting on a template can
+  go live by itself when WhatsApp approves it. Afterwards: copy link, QR code, send to a collection, add to
+  another flow.
+- A live flow is never edited directly. "Make changes" starts a draft; "Review and update" shows what
+  changed and who is affected; any earlier version can be made live again or opened as a draft.
+- A flows list shows the same status words and who last edited each flow.
+- The opening sample is now "Enrolment". A "Prototype" menu jumps to each state and plays the backend.
+- The word "Publish" is no longer used. "Revisions" is now "Draft history".
+
+## v0.3-variable-picker
 
 - Contact details and answers now appear in a text as named chips ("Name", "Village") in place of
   `@contact.name`. Type `@`, or press "Add saved info", to pick one from a searchable list with an example

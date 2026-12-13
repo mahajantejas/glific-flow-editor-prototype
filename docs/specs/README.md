@@ -15,9 +15,10 @@ reached. Limits and wording that still need checking against WhatsApp or the bac
 | [action-steps.md](action-steps.md) | Contact, collection, sheet, webhook, ticket, flow and AI function steps |
 | [templates.md](templates.md) | HSM templates without leaving the flow |
 | [assistant.md](assistant.md) | The AI assistant side panel |
-| [preview.md](preview.md) | Phone preview and logs |
+| [preview.md](preview.md) | The chat used to try a draft, and its logs |
 | [translation.md](translation.md) | Translating a flow |
-| [issues.md](issues.md) | Checks while building |
-| [publish-and-revisions.md](publish-and-revisions.md) | Publishing, status, revisions, flow settings |
+| [publish-journey.md](publish-journey.md) | Journey to live: readiness, trying a draft, going live, changing a live flow. With the brief |
+| [issues.md](issues.md) | Replaced by the readiness panel; kept as a pointer |
+| [publish-and-revisions.md](publish-and-revisions.md) | Draft history and flow settings |
 | [import-export.md](import-export.md) | Import from and export to Glific flow files |
 | [variable-picker.md](variable-picker.md) | "Add saved info": the variable picker, with the product brief |

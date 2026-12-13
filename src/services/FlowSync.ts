@@ -20,7 +20,8 @@ export async function loadFlow(id: SampleFlowId): Promise<Flow> {
 export function startAutosave(delay = 800) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return useStore.subscribe((state, before) => {
-    if (state.flow === before.flow) return;
+    // only a draft is saved: the live version changes through "Go live" and "Update live flow" alone
+    if (state.flow === before.flow || !state.pub.hasDraft || state.pub.viewing === 'live') return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       try {
@@ -32,12 +33,19 @@ export function startAutosave(delay = 800) {
   });
 }
 
-/** Save, publish, and mark the flow as live in the editor. */
-export async function publishCurrentFlow() {
+/** Save the draft and make it the live flow. */
+// TODO(engineering): what happens today to contacts in the middle of the flow when it is made live again, and which of
+// "let them finish the version they started" and "move them to the new version now" the backend can support.
+export async function makeLive(note: string) {
   const st = useStore.getState();
   const file = flowFile(st.flow);
   await saveFlow(file);
   const result = await publishFlow(file.flows[0].definition.uuid);
-  if (result.success) st.publish();
+  if (result.success) {
+    st.goLive(note);
+    // The prototype has no real contacts: once a flow is live it is shown with the brief's sample numbers.
+    const now = useStore.getState();
+    if (!now.pub.activeContacts) now.setPub({ activeContacts: 42 });
+  }
   return result;
 }

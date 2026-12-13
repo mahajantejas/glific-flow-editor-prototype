@@ -1,7 +1,6 @@
 // Shapes of everything the editor reads from, or writes to, the outside world.
 // The mock layer in this folder returns these today; the Glific backend and Glific AI will later.
 import type { AiOp } from '../common/FlowModel';
-import type { Issue } from '../common/FlowEngine';
 
 export type Interactive = { name: string; kind: 'Quick reply' | 'List'; body: string; options: string[] };
 export type TplStatus = 'Approved' | 'Pending' | 'Rejected' | 'Failed' | 'Deleted';
@@ -32,7 +31,7 @@ export type Assets = {
   contactFields: string[];
   waGroupFields: string[];
   flows: string[];
-  sheets: { name: string; url: string; tabs: { name: string; columns: string[] }[] }[];
+  sheets: { name: string; url: string; tabs: { name: string; columns: string[] }[]; /** Glific's access to the sheet was taken away. */ noAccess?: boolean }[];
   classifiers: string[];
   topics: string[];
   functions: string[];
@@ -54,7 +53,6 @@ export type ReviewItem = { text: string; nodeId: string };
 export type ChatCard =
   | { kind: 'drafts'; drafts: MessageDraft[] }
   | { kind: 'review'; review: ReviewItem[] }
-  | { kind: 'issues'; issues: Issue[] }
   | { kind: 'explain'; lines: string[] };
 /** What the flow assistant sends back for one request. */
 export type AssistantReply = {
@@ -65,6 +63,8 @@ export type AssistantReply = {
   opsLabel?: string;
   /** Step to select once the changes are applied. */
   focusNodeId?: string;
+  /** Open the readiness panel, which lists what the checks found. */
+  openReadiness?: boolean;
   /** The assistant wants every missing text translated into this language, and the editor switched to it. */
   translateTo?: string;
 };
@@ -73,7 +73,7 @@ export type StepContext = { id: string; type: string; config: Record<string, any
 export type StepQuestion = { kind: 'out' | 'tips' | 'example' | 'write' } | { text: string };
 export type StepAnswer = { text: string; write?: boolean };
 export type FixProposal = { ops: AiOp[]; label: string; text: string };
-export type SampleFlowId = 'registration' | 'large-survey' | 'empty';
+export type SampleFlowId = 'enrolment' | 'enrolment-ready' | 'enrolment-pending' | 'registration' | 'large-survey' | 'empty';
 
 /* ---------- Glific flow JSON: the format flows are stored and exchanged in ---------- */
 export type GlificExit = { uuid: string; destination_uuid: string | null };
@@ -99,5 +99,5 @@ export type GlificDefinition = {
 };
 /** A flow file as Glific exports it. */
 export type GlificFlowFile = { flows: { definition: GlificDefinition; keywords: string[] }[] };
-/** What publishing answers with. Glific returns one entry per problem it found. */
+/** What making a flow live answers with. Glific returns one entry per problem it found. */
 export type PublishResult = { success: boolean; errors: { message: string; category?: string; blocking?: boolean; nodeUuid?: string }[] };

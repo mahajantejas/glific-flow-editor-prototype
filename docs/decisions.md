@@ -30,8 +30,12 @@ design question.
 | 23 | Saved info is shown as chips over the stored expression string; nothing about the stored flow changes. | Existing flows open and run unchanged, and the backend needs no work for the picker itself. |
 | 24 | A fallback is written into the text as `<%= @path \|\| "text" %>`. | It is the one form Glific's engine already evaluates, so the fallback works at run time and survives export. |
 | 25 | The chip input is built on Lexical. | glific-frontend already uses it, and it gives one-key delete, undo and caret handling that a hand-made editable area gets wrong. |
-| 26 | A broken chip blocks publishing; other errors still allow "Publish anyway". | A broken reference is the one error where the contact is certain to see raw text. |
+| 26 | Only blockers stop a flow going live: a deleted field, collection or flow, a rejected template, a keyword another live flow uses, a sheet without access, an unfinished step. Everything else is advice. | People stop reading a list where everything is red. Replaces the earlier rule (a broken chip blocks, other errors allow going live anyway). |
 | 27 | New components follow glific-frontend's shape: a folder per feature, one component per file, named arrow-function exports, a `Props` interface. | New code should be the easiest code to port; older files were left as they are. |
+| 28 | One readiness object per flow version, worked out in one place and read by the pill, the panel and every sheet. | Two surfaces that count differently is how the old editor lost trust. |
+| 29 | A live flow is only changed through a draft, and every go-live makes a numbered version that can be made live again. | An edit should never reach contacts by accident, and a bad update needs a way back. |
+| 30 | Evidence of trying belongs to the draft as it was; any later edit makes it stale. | "Tried" should mean this version was tried. |
+| 31 | AI proposals sit on the canvas as dashed steps and are ignored by checks, versions and the diff until applied. | The AI never changes the flow without acceptance. |
 
 ## Declined for now
 

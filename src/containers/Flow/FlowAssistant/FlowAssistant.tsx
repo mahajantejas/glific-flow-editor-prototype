@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from 'i18next';
 import { askFlowAssistant, askStepAssistant, draftMessages, suggestFix, translateTexts } from '../../../api';
 import type { AssistantReply, StepContext } from '../../../api/types';
-import { staleKeys, translatables, type Issue } from '../../../common/FlowEngine';
+import { staleKeys, translatables } from '../../../common/FlowEngine';
 import { rememberSource, useStore } from '../../../store/FlowStore';
 import { DEFS } from '../../../common/StepRegistry';
 import { Icon } from '../../../components/UI/UI';
@@ -22,19 +22,15 @@ export async function autoTranslate(lang: string, nodeId?: string, redo?: boolea
   });
 }
 
-export async function fixIssue(issue: Issue) {
+/** Ask the AI to repair what one finding is about, and put its proposal on the flow to keep or discard. */
+export async function proposeFix(fix: 'synonyms' | 'other', nodeId: string) {
   const st = useStore.getState();
-  const n = st.flow.nodes.find((x) => x.id === issue.nodeId);
-  if (!n) return;
-  if (issue.fix === 'translate') return autoTranslate(st.lang, n.id);
-  if (issue.fix === 'retranslate') return autoTranslate(st.lang, n.id, true);
-  const fix = await suggestFix(issue, st.flow);
-  if (fix) {
-    st.applyAi(fix.ops, fix.label);
-    st.say({ from: 'ai', text: fix.text });
+  const proposal = await suggestFix(fix, nodeId, st.flow);
+  if (proposal) {
+    st.applyAi(proposal.ops, proposal.label);
+    st.say({ from: 'ai', text: proposal.text });
   }
-  st.select(n.id, true);
-  st.set({ side: 'assistant' });
+  st.select(nodeId, true);
 }
 
 /** Show the assistant's reply and put its proposed changes on the flow. */
@@ -46,6 +42,7 @@ async function applyReply(r: AssistantReply) {
     st.set({ lang: r.translateTo });
   }
   st.say({ from: 'ai', text: r.text, card: r.card });
+  if (r.openReadiness) st.set({ side: 'readiness' });
   if (r.focusNodeId) st.select(r.focusNodeId, true);
 }
 
@@ -100,23 +97,6 @@ const CHIPS: [string, string, string][] = [
 ];
 const ASK_HINT: Record<string, string> = { send: t('what if the contact has not messaged in 24 hours?'), wait: t('how do I accept both “yes” and “haan”?'), branch: t('which path does a contact take if nothing matches?'), act: t('what do I need to fill in here?') };
 
-export function IssueList({ issues }: { issues: Issue[] }) {
-  const select = useStore((s) => s.select);
-  return (
-    <div className="flex flex-col gap-1.5">
-      {issues.map((i) => (
-        <div key={i.id} className="rounded-lg border border-line bg-white p-2 text-[12.5px]">
-          <button className="flex w-full items-start gap-1.5 text-left" onClick={() => i.nodeId && select(i.nodeId, true)}>
-            <span className={i.level === 'error' ? 'text-red' : 'text-amber'}>{i.level === 'error' ? '●' : '▲'}</span>
-            <span className="flex-1">{i.text}</span>
-          </button>
-          {i.fix && <button className="ai-btn mt-1.5" onClick={() => fixIssue(i)} data-testid={`fix-${i.fix}`}><Icon name="Sparkles" size={12} />{i.fix === 'translate' ? t('Auto translate') : i.fix === 'retranslate' ? t('Translate again') : t('Suggest a fix')}</button>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function Assistant() {
   const chat = useStore((s) => s.chat);
   const pending = useStore((s) => s.flow.nodes.filter((n) => n.ai).length);
@@ -145,7 +125,7 @@ export function Assistant() {
         <button className="ib" onClick={() => set({ side: null })} aria-label={t('Close assistant')}><Icon name="X" size={14} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3">
-        {chat.length === 0 && <div className="mb-3 text-[13px] text-ink/80">{t('I can build and change this flow, check it before you publish, and explain it to a teammate. You stay in control: I show every change on the flow and you keep or discard it.')}</div>}
+        {chat.length === 0 && <div className="mb-3 text-[13px] text-ink/80">{t('I can build and change this flow, check it before it goes live, and explain it to a teammate. You stay in control: I show every change on the flow and you keep or discard it.')}</div>}
         {chat.map((m) => (
           <div key={m.id} className={`pop mb-2.5 ${m.from === 'user' ? 'ml-8' : ''}`}>
             <div className={`rounded-xl px-2.5 py-1.5 text-[13px] leading-snug ${m.from === 'user' ? 'bg-hover' : 'border border-line'}`}>
@@ -168,7 +148,6 @@ export function Assistant() {
                   ))}
                 </div>
               )}
-              {m.card?.kind === 'issues' && <div className="mt-2"><IssueList issues={m.card.issues} /></div>}
               {m.card?.kind === 'explain' && <pre className="mt-1.5 overflow-auto rounded-lg bg-page p-2 font-sans text-[12px] leading-relaxed whitespace-pre-wrap">{m.card.lines.join('\n')}</pre>}
             </div>
           </div>

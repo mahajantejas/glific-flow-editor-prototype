@@ -17,7 +17,7 @@
 - **Changes are proposals.** Steps the assistant adds or changes are drawn dashed on the canvas. Each can be
   kept or discarded; a bar offers Keep all / Discard all. A "Needs you" list links to steps that want a
   decision.
-- Fixes offered from the Issues list go through the same keep-or-discard review.
+- Fixes offered from the readiness panel go through the same keep-or-discard review.
 
 ## Acceptance criteria
 1. No assistant change is final until the user keeps it; discarding restores exactly what was there.
