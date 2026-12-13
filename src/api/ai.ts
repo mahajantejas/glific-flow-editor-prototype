@@ -73,14 +73,14 @@ export async function suggestFix(issue: Issue, flow: Flow): Promise<FixProposal 
 }
 
 /** A request typed into the assistant panel about the whole flow. */
-export async function askFlowAssistant(text: string, { flow, lang }: { flow: Flow; lang: string }): Promise<AssistantReply> {
+export async function askFlowAssistant(text: string, { flow, lang, assets }: { flow: Flow; lang: string; assets: Assets }): Promise<AssistantReply> {
   await pause(650);
   const t = text.toLowerCase();
   if (/build|create|generate|draft|add/.test(t)) {
     const { ops, review } = buildOps(flow);
     return { text: `I added ${ops.filter((o) => o.op === 'add').length} steps: a baby-age question with a retry for unclear replies, saving the answer to the contact, logging the registration to your sheet, and handing over to the weekly tips flow. Nothing is final: each new step is dashed until you keep or discard it.`, card: { kind: 'review', review } , ops, opsLabel: 'AI: built the next part of the flow', focusNodeId: (ops.find((o) => o.op === 'add') as any)?.node.id };
   } else if (/check|problem|issue|error|wrong|fix|review|stuck/.test(t)) {
-    const issues = validate(flow, lang);
+    const issues = validate(flow, lang, assets);
     return { text: issues.length ? `I found ${issues.length} thing${issues.length > 1 ? 's' : ''} to look at before you publish. Select one to jump to it; where I can, I will propose a fix.` : 'I checked every step and path and found nothing to fix. Try a run in the preview before publishing.', card: { kind: 'issues', issues }  };
   } else if (/explain|summar|what does|handover|document/.test(t)) {
     return { text: `“${flow.name}” in plain words:`, card: { kind: 'explain', lines: explain(flow) }  };

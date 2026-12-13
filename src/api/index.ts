@@ -2,4 +2,5 @@
 export * from './assets';
 export * from './flows';
 export * from './ai';
+export * from './savedInfo';
 export type * from './types';

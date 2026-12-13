@@ -27,6 +27,11 @@ design question.
 | 20 | The repo keeps HeroUI and Tailwind rather than rewriting to MUI. | A rewrite would change how things look and behave, and this repo is a reference, not production code. Differences from glific-frontend are listed in the README. |
 | 21 | All data access goes through `src/api`; AI answers come back as the same edit operations a live model would emit. | So engineering can connect the backend and Glific AI without touching the interface. |
 | 22 | Flows are stored as Glific flow JSON. The one-action-per-step model lives only in the editor's memory, with a converter at the edge. | Keeps the design (decision 1) without inventing a second storage format, and keeps existing flows loadable. |
+| 23 | Saved info is shown as chips over the stored expression string; nothing about the stored flow changes. | Existing flows open and run unchanged, and the backend needs no work for the picker itself. |
+| 24 | A fallback is written into the text as `<%= @path \|\| "text" %>`. | It is the one form Glific's engine already evaluates, so the fallback works at run time and survives export. |
+| 25 | The chip input is built on Lexical. | glific-frontend already uses it, and it gives one-key delete, undo and caret handling that a hand-made editable area gets wrong. |
+| 26 | A broken chip blocks publishing; other errors still allow "Publish anyway". | A broken reference is the one error where the contact is certain to see raw text. |
+| 27 | New components follow glific-frontend's shape: a folder per feature, one component per file, named arrow-function exports, a `Props` interface. | New code should be the easiest code to port; older files were left as they are. |
 
 ## Declined for now
 

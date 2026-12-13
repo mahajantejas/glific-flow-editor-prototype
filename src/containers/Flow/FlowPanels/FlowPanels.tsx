@@ -26,7 +26,8 @@ const Panel = ({ title, icon, children }: { title: string; icon: string; childre
 export function IssuesPanel() {
   const flow = useStore((s) => s.flow);
   const lang = useStore((s) => s.lang);
-  const issues = useMemo(() => validate(flow, lang), [flow, lang]);
+  const assets = useStore((s) => s.assets);
+  const issues = useMemo(() => validate(flow, lang, assets), [flow, lang, assets]);
   return (
     <Panel title={t('Issues ({{n}})', { n: issues.length })} icon="ShieldAlert">
       <div className="hlp mb-2 !mt-0">{t('Checked as you build, not only when you publish. Select an issue to jump to the step.')}</div>
@@ -133,12 +134,15 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   const flow = useStore((s) => s.flow);
   const lang = useStore((s) => s.lang);
   const { set } = useStore.getState();
-  const issues = useMemo(() => validate(flow, lang), [flow, lang]);
+  const assets = useStore((s) => s.assets);
+  const issues = useMemo(() => validate(flow, lang, assets), [flow, lang, assets]);
   const errors = issues.filter((i) => i.level === 'error');
   const pending = flow.nodes.filter((n) => n.ai).length;
+  const blocked = issues.filter((i) => i.blocking).length;
   return (
-    <Dialog open onClose={onClose} title={errors.length || pending ? t('Before you publish') : t('Ready to publish?')} footer={<><Button variant="tertiary" onPress={() => { set({ side: 'issues' }); onClose(); }}>{t('Modify')}</Button><Button isDisabled={pending > 0} onPress={() => { void publishCurrentFlow(); onClose(); }} data-testid="publish-confirm">{errors.length ? t('Publish anyway') : t('Publish')}</Button></>}>
+    <Dialog open onClose={onClose} title={errors.length || pending ? t('Before you publish') : t('Ready to publish?')} footer={<><Button variant="tertiary" onPress={() => { set({ side: 'issues' }); onClose(); }}>{t('Modify')}</Button><Button isDisabled={pending > 0 || blocked > 0} onPress={() => { void publishCurrentFlow(); onClose(); }} data-testid="publish-confirm">{errors.length ? t('Publish anyway') : t('Publish')}</Button></>}>
       {pending > 0 && <div className="mb-2 rounded-lg bg-hover p-2 text-[13px]">{pending > 1 ? t('{{n}} AI changes are still waiting for you to keep or discard.', { n: pending }) : t('{{n}} AI change is still waiting for you to keep or discard.', { n: pending })}</div>}
+      {blocked > 0 && <div className="mb-2 rounded-lg bg-red/10 p-2 text-[13px] text-red" data-testid="publish-blocked">{t('This flow cannot be published yet: a step uses saved info that no longer exists, and contacts would get the raw text. Fix the red chips first.')}</div>}
       {issues.length ? <IssueList issues={issues} /> : <div className="text-[13px]">{t('No problems found. The published flow will be live for contacts using “{{keywords}}”.', { keywords: flow.keywords })}</div>}
     </Dialog>
   );

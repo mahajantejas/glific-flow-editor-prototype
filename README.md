@@ -32,6 +32,7 @@ Then open http://localhost:5173.
 | `npm run build` | Type-check and build into `dist/` |
 | `npm run preview` | Serve the built `dist/` |
 | `npm run lint` | Lint |
+| `npm test` | Unit tests for the saved-info logic |
 | `npm run extract-translations` | Regenerate `src/i18n/en/en.json` from the `t('…')` calls in the code |
 | `npm run check:flow-json` | Check that flows survive a save and load as Glific flow JSON |
 
@@ -60,7 +61,8 @@ open ask: "Publish dist/ to the Glific Flow Editor artifact, version label v0.3-
 src/
   api/          The one place the editor talks to the outside world. Mock today.
   fixtures/     Sample data the mock answers from. Only src/api imports it.
-  common/       StepRegistry (every step's fields, help, checks), FlowModel (types), FlowEngine (checks, preview, layout)
+  common/       StepRegistry (every step's fields, help, checks), FlowModel (types), FlowEngine (checks, preview, layout),
+                SavedInfo (what a step can refer to), constants (wording still being decided)
   services/     GlificFlowJson (to and from Glific flow JSON), FlowSync (load, autosave, publish)
   store/        FlowStore: the editor's state, undo history and revisions
   components/   UI primitives, the phone simulator
@@ -93,7 +95,9 @@ CONTRIBUTING.md         Branches, reviews, tags, publishing
 | Rules editor and "Try a reply" | `NodeEditor` | Ready to port | [spec](docs/specs/wait-and-branch.md) |
 | Action steps (contact, collection, sheet, webhook, ticket, flows) | `StepRegistry` | Ready to port | [spec](docs/specs/action-steps.md) |
 | Built-in AI and function steps, AI assistant picker and inline create | `StepRegistry`, `NodeEditor` | Interaction reference only | Parameters written from memory of the docs |
-| Variable chips and `@` picker | `NodeEditor` (`Expr`, `VarChip`) | Interaction reference only | Brief to be added: [spec](docs/specs/variable-picker.md) |
+| "Add saved info": chips, `@` picker, chip settings, fallback | `components/UI/SavedInfo` | Interaction reference only | Used by every input that takes an expression. [spec](docs/specs/variable-picker.md) |
+| Saved-info logic: parsing, availability, checks, renames | `common/SavedInfo.ts` | Ready to port | No React in it; unit tested |
+| "Preview as" a sample contact | `components/UI/SavedInfo/PreviewAs.tsx` | Interaction reference only | Two fictional contacts |
 | Inline create: interactive message, template, assistant | `NodeEditor` (`Inline`) | Ready to port | No window on top of a window |
 | Template manager: browse, create, submit, status, languages | `containers/HSM/TemplateManager` | Ready to port | [spec](docs/specs/templates.md). Approve / Reject buttons and the library are demo only |
 | AI assistant side panel, keep or discard changes | `containers/Flow/FlowAssistant`, `FlowCanvas` | Interaction reference only | Scripted. The reply shape in `src/api/types.ts` is the contract to keep. [spec](docs/specs/assistant.md) |
@@ -146,6 +150,8 @@ saving twice gives the same file.
 | Timeout chosen from a fixed list | Any number of seconds | An imported value is kept exactly until the user changes it. |
 | Name, Language, Channel are choices in "Update Contact" | `set_contact_name`, `set_contact_language`, `set_contact_channel` actions | Converted both ways. |
 | Translations held by language name | Keyed by language code | Converted both ways for en, hi, mr, pa, bn, te, kn. Other codes in a file are not loaded. |
+| A fallback for a missing value | No such field | Written into the text as `<%= @path \|\| "fallback" %>`, which Glific's engine evaluates. **Confirm how empty strings should behave.** |
+| Fields a webhook is expected to return, typed by hand | No such field | Kept on the step under `_ui.editor`. |
 | Templated messages: variables only | `templating.localization`, translated variables | Translated template variables are not carried. |
 | Keywords, description, flags | Not in the definition (they are fields on the flow record) | Keywords travel in the export wrapper; the rest sits under `_ui.editor`. |
 | Export wrapper has `flows` only | Also `contact_field`, `collections`, `interactive_templates` | Those lists are not written. |
@@ -160,7 +166,7 @@ and were left as they are rather than rewritten:
 | HeroUI v3 and Tailwind v4 | MUI v7 behind `components/UI` wrappers, CSS Modules, `--app-*` tokens | Rewriting would change how the prototype looks and behaves. Port the design, not the styling code. |
 | One large file per feature (`NodeEditor.tsx` is about 1,000 lines), several components per file | A folder per component with `Foo.tsx`, `Foo.module.css`, `Foo.test.tsx` | Splitting is a rewrite with no design value in a reference. |
 | Function declarations, some default exports, no `FooProps` interfaces | Arrow-function components, named export, `export interface FooProps` | As above. |
-| No tests | Vitest and Testing Library, coverage gate | A prototype. `check:flow-json` is the only automated check. |
+| Tests for the saved-info logic only | Vitest and Testing Library, coverage gate | A prototype. Vitest is set up; components have no tests. |
 | zustand store | Apollo Client queries and mutations | There is no backend here. `src/api` is where Apollo calls will go. |
 | `src/api` and `src/fixtures` | `src/graphql/queries`, `mutations` and `src/mocks` | Asked for in the handoff brief; one layer is easier to replace. |
 | `t` imported from `i18next` everywhere; registry text is read once at load | Mostly `useTranslation()` | Simpler; switching language live would need the hook and a registry that re-reads. |
@@ -168,6 +174,7 @@ and were left as they are rather than rewritten:
 | Relative imports | Absolute from `src` (`baseUrl`) | TypeScript 7 dropped `baseUrl`. |
 | npm, Vite 8, TypeScript 7, oxlint, React 19.3 | yarn, Vite 7, TypeScript 5.9, ESLint (airbnb) and Prettier, React 19.2 | Tooling of the day the prototype was started. Code is not Prettier-formatted (long lines). |
 | lucide-react icons | MUI icons and SVG assets | |
+| Lexical 0.54 for the chip input | Lexical 0.39 for the message editor | Same library; newer version. The chip node uses only long-standing APIs. |
 | Flow editor is native React on `@xyflow/react` | `@glific/flow-editor` bundle mounted into a div | This is the point of the prototype. |
 
 ## Things to verify before building

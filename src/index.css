@@ -78,3 +78,10 @@ select.fld { appearance: auto; }
 
 /* while the template workspace is open the step editor steps aside, so there is never a window on top of a window */
 body.tpl-open [data-testid='editor'] { visibility: hidden; }
+
+/* Saved info input: a text field whose references show as chips */
+.saved-info-input { cursor: text; line-height: 1.6; }
+.saved-info-input:focus { border-color: #119656; }
+.saved-info-input p { margin: 0; }
+.saved-info-node { display: inline-block; max-width: 100%; vertical-align: baseline; margin: 0 1px; }
+.si-empty { background: #fde68a; color: #92400e; border-radius: 3px; padding: 0 3px; font-style: italic; }

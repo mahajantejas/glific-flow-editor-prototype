@@ -23,7 +23,8 @@ function Header() {
   const publishedAt = useStore((s) => s.publishedAt);
   const side = useStore((s) => s.side);
   const lang = useStore((s) => s.lang);
-  const issues = useMemo(() => validate(flow, lang).length, [flow, lang]);
+  const assets = useStore((s) => s.assets);
+  const issues = useMemo(() => validate(flow, lang, assets).length, [flow, lang, assets]);
   const dirty = published !== flow;
   const when = publishedAt ? new Date(publishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const status = !published ? { c: '#6b7280', bg: '#eef0ee', t: t('Draft'), s: t('Never published') } : dirty ? { c: '#d97706', bg: '#fdf3e3', t: t('Unpublished changes'), s: t('Live version is from {{when}}', { when }) } : { c: '#119656', bg: '#e3f3ea', t: t('Published'), s: t('Live since {{when}}', { when }) };

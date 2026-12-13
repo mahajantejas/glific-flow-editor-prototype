@@ -3,7 +3,8 @@ import dagre from '@dagrejs/dagre';
 import { t } from 'i18next';
 import type { Flow, FlowNode } from './FlowModel';
 import { DEFS, isRouter, listSections, OPERATORS, replyInfo, replyMode, type Rule } from './StepRegistry';
-import type { Assets } from '../api/types';
+import type { Assets, SampleContact } from '../api/types';
+import { checkSavedInfo, parseSavedInfo, pathLabel } from './SavedInfo';
 
 /* ---------------- shared helpers ---------------- */
 /** Translations whose default-language text has changed since they were written. */
@@ -61,9 +62,38 @@ export type Sim = {
   input: string;
 };
 
-export const newSim = (): Sim => ({ at: null, bubbles: [], results: {}, contact: { name: 'Simulator', phone: '+91 98765 43210', language: 'English' }, groups: [], visited: [], ended: false, input: '' });
+/** A fresh run, as the given sample contact when there is one. */
+export const newSim = (as?: SampleContact): Sim => ({ at: null, bubbles: [], results: {}, contact: as ? { name: as.name, phone: as.phone, language: as.language, ...as.fields } : { name: 'Simulator', phone: '+91 98765 43210', language: 'English' }, groups: [], visited: [], ended: false, input: '' });
 
-export function evalExpr(s: string, sim: Sim, flow: Flow): string {
+/** The value a piece of saved info has in this run, or undefined when it has none. */
+function valueInRun(path: string, matched: boolean, sim: Sim, flow: Flow): string | undefined {
+  const p = path.split('.');
+  if (p[0] === 'contact') return sim.contact[p[1] === 'fields' ? p[2] : p[1]] ?? sim.contact[String(p[2] ?? p[1]).toLowerCase()];
+  if (p[0] === 'results') { const r = sim.results[p[1]]; return !r ? undefined : matched ? r.category : p[2] ? `(sample ${p.slice(2).join(' ')})` : r.value; }
+  if (path === 'input.text') return sim.input;
+  if (path === 'flow.name') return flow.name;
+  if (path === 'calendar.current_date') return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return undefined;
+}
+
+/**
+ * Fill a text for this run. Saved info with no value uses its fallback; with no fallback either it is listed in `empty`
+ * and shown as `marker` (nothing by default, so an empty value never ends up saved as a word).
+ */
+export function fillText(s: string, sim: Sim, flow: Flow, marker = ''): { text: string; empty: string[] } {
+  const empty: string[] = [];
+  const text = parseSavedInfo(String(s ?? '')).map((part) => {
+    if (typeof part === 'string') return legacyExpr(part, sim, flow);
+    const value = valueInRun(part.path, part.mode === 'matched', sim, flow) || part.fallback;
+    if (!value) empty.push(pathLabel(part.path));
+    return value || marker;
+  }).join('');
+  return { text, empty: [...new Set(empty)] };
+}
+export const evalExpr = (s: string, sim: Sim, flow: Flow): string => fillText(s, sim, flow).text;
+
+/** Forms the picker does not produce but old flows may contain, such as `@(contact.name)` and `@webhook.x`. */
+function legacyExpr(s: string, sim: Sim, flow: Flow): string {
   return String(s ?? '').replace(/@(\(?[\w.]+\)?)/g, (m, path: string) => {
     const p = path.replace(/[()]/g, '').split('.');
     if (p[0] === 'contact') return p[1] === 'fields' ? sim.contact[p[2]] ?? m : sim.contact[p[1]] ?? (p.length === 1 ? sim.contact.name : m);
@@ -156,14 +186,15 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
         const tpl = c.useTemplate ? assets.templates.find((t) => t.name === c.template) : null;
         const im = c.useSaved ? assets.interactives.find((t) => t.name === c.interactive) : null;
         if (c.useSaved && !im) { sys(t('No interactive message selected'), true); break; }
-        const text = im ? im.body : evalExpr(tpl ? tpl.body.replace(/\{\{(\d+)\}\}/g, (_m: string, i: string) => c.templateVars?.[+i - 1] || tpl.samples[+i - 1] || `{{${i}}}`) : c.text || '', sim, flow);
+        const filled = fillText(tpl ? tpl.body.replace(/\{\{(\d+)\}\}/g, (_m: string, i: string) => c.templateVars?.[+i - 1] || tpl.samples[+i - 1] || `{{${i}}}`) : c.text || '', sim, flow, t('(empty)'));
+        const text = im ? im.body : filled.text;
         const info = replyInfo(c, assets);
         const btns = tpl ? tpl.buttons.map((b) => (b.kind === 'quick' ? b.text : `↗ ${b.text}`)) : info.mode === 'location' ? [`📍 ${c.locLabel || 'Send location'}`] : info.mode === 'sheet' ? ((c.sheetCols || []) as string[]).map((col) => t('{{col}} (from sheet)', { col })) : info.options;
         if (tpl && tpl.status !== 'Approved') sys(t('Template “{{name}}” is {{status}}, so WhatsApp would not deliver this message.', { name: tpl.name, status: tpl.status.toLowerCase() }), true);
         const media = (c.attachments || []).length && !im && !tpl ? `📎 ${c.attachments[0].type.replace(' URL', '')}` : '';
         if (!text && !media) sys(t('Empty message skipped'), true);
         else say([text, media].filter(Boolean).join('\n'), btns.length ? { buttons: btns } : {});
-        if (/@(contact|results)\.[\w.]+/.test(text)) sys(t('A variable in this message had no value, so the contact would see it raw.'), true);
+        if (!im) for (const label of filled.empty) sys(t('{{label}} is empty for this contact and has no fallback, so nothing is sent in its place.', { label }), true);
         break;
       }
       case 'send_broadcast': sys(t('Message sent to staff: {{names}}', { names: (c.contacts || []).join(', ') || t('nobody') })); break;
@@ -220,7 +251,7 @@ export function stepSim(flow: Flow, prev: Sim, assets: Assets, reply?: string, t
 }
 
 /* ---------------- validation ---------------- */
-export type Issue = { id: string; level: 'error' | 'warning'; nodeId?: string; text: string; fix?: string };
+export type Issue = { id: string; level: 'error' | 'warning'; nodeId?: string; text: string; fix?: string; /** The flow cannot be published until this is fixed. */ blocking?: boolean };
 
 export function reachable(flow: Flow): Set<string> {
   const seen = new Set<string>();
@@ -234,7 +265,7 @@ export function reachable(flow: Flow): Set<string> {
   return seen;
 }
 
-export function validate(flow: Flow, lang: string): Issue[] {
+export function validate(flow: Flow, lang: string, assets: Assets): Issue[] {
   const out: Issue[] = [];
   const add = (level: Issue['level'], nodeId: string | undefined, text: string, fix?: string) => out.push({ id: `${nodeId}-${out.length}`, level, nodeId, text, fix });
   if (!flow.nodes.length) add('error', undefined, t('This flow has no steps yet.'));
@@ -255,6 +286,8 @@ export function validate(flow: Flow, lang: string): Issue[] {
       }
     }
   }
+  // saved info that no longer exists stops publishing; saved info that may be empty is a warning
+  for (const p of checkSavedInfo(flow, assets)) { add(p.level, p.nodeId, p.text); out[out.length - 1].blocking = p.level === 'error'; }
   if (lang !== 'base') {
     const tr = flow.i18n[lang] || {};
     for (const n of flow.nodes) {

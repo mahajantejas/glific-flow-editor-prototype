@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { DEFS, msgType, replyInfo } from '../common/StepRegistry';
-import { emptyAssets, type Assets } from '../api/types';
+import { emptyAssets, type Assets, type SampleContact } from '../api/types';
+import { ownResults, renameResult, resultsOf, usersOf } from '../common/SavedInfo';
 import { translatables } from '../common/FlowEngine';
 import { blankFlow, clone, makeNode, syncExits, uid, type AiOp, type ChatMsg, type Flow, type FlowNode, type Revision } from '../common/FlowModel';
 
@@ -22,6 +23,15 @@ type State = {
   focusTick: number;
   editing: { id: string; isNew?: boolean } | null;
   publishedAt: number | null;
+  /** Contacts a message can be previewed as, and the one currently chosen. */
+  sampleContacts: SampleContact[];
+  previewContactId: string | null;
+  /** Answers given in the last preview run, used as sample values in the picker. */
+  lastAnswers: Record<string, { value: string; category: string }>;
+  /** The latest known response of each webhook step, by result name. */
+  webhookSamples: Record<string, unknown>;
+  /** A step the user asked to delete while other steps still use what it saves. */
+  pendingRemove: string | null;
   set: (p: Partial<State>) => void;
   commit: (label: string, fn: (f: Flow) => void) => void;
   undo: () => void;
@@ -33,6 +43,8 @@ type State = {
   paste: (nodes: FlowNode[], x: number, y: number) => void;
   connect: (from: string, exitId: string, to: string | null) => void;
   removeNode: (id: string) => void;
+  /** Delete a step, asking first when other steps use what it saves. */
+  requestRemove: (id: string) => void;
   applyAi: (ops: AiOp[], label: string) => void;
   resolveAi: (id: string | 'all', accept: boolean) => void;
   say: (m: Omit<ChatMsg, 'id'>) => void;
@@ -97,6 +109,11 @@ export const useStore = create<State>((set, get) => ({
   focusTick: 0,
   editing: null,
   publishedAt: null,
+  sampleContacts: [],
+  previewContactId: null,
+  lastAnswers: {},
+  webhookSamples: {},
+  pendingRemove: null,
   set: (p) => set(p),
   commit: (label, fn) => {
     const s = get();
@@ -153,9 +170,14 @@ export const useStore = create<State>((set, get) => ({
     get().commit(`Saved ${DEFS[type].title}`, (f) => {
       const n = get1(f, id);
       if (!n) return;
+      const assets = get().assets;
+      const before = ownResults(f, n, assets);
       n.type = type === 'send_msg' || type === 'send_interactive_msg' ? msgType(config) : type;
       n.config = clone(config);
       syncExits(n);
+      // renaming what a step saves keeps every reference to it pointing at the new name, in the same undo step
+      const after = resultsOf(n, assets).map((r) => r.name);
+      if (before.length === 1 && after.length === 1) renameResult(f, before[0], after[0]);
       followUp(f, n, get().assets);
     }),
   paste: (nodes, x, y) => {
@@ -186,6 +208,7 @@ export const useStore = create<State>((set, get) => ({
     });
     if (get().selectedId === id) set({ selectedId: null });
   },
+  requestRemove: (id) => (usersOf(get().flow, id, get().assets).length ? set({ pendingRemove: id }) : get().removeNode(id)),
   applyAi: (ops, label) =>
     get().commit(label, (f) => {
       for (const o of ops) {
