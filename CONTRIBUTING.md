@@ -11,9 +11,9 @@ This repo is the source of truth for the flow editor prototype. The review site 
 3. **Every reviewed iteration gets a tag and a CHANGELOG entry.** Tags continue the series
    `v0.3-<short-name>`, `v0.4-<short-name>`, and so on. The CHANGELOG entry describes what changed in the
    design, in words a non-developer can follow.
-4. **The review site is only ever published from a tag**, and the tag is named in the deploy message.
-   Never publish from a branch or from uncommitted work. The same holds for the Claude artifact copy, with
-   the tag in its version label.
+4. **The review site shows `main` and nothing else.** Netlify rebuilds it whenever `main` changes, so
+   merging is publishing: tag straight after every merge so each tag marks what the team was shown. The
+   Claude artifact copy is only ever published from a tag, with the tag in its version label.
 
 ## A normal round
 
@@ -35,8 +35,8 @@ git tag -a v0.3-<short-name> -m "<one line on what this iteration is>"
 git push origin main v0.3-<short-name>
 ```
 
-Then publish the review site from that tag (see "Publishing a build to the review site" in the README)
-and tell the team which tag is live.
+Netlify updates the review site by itself within a few minutes of the push. Check it, then tell the team
+which tag is live.
 
 ## What a pull request must keep true
 
