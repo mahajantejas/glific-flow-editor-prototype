@@ -2,7 +2,7 @@
 
 **Purpose.** Move flows between this editor and Glific.
 
-**Code.** `src/services/GlificFlowJson.ts` (reading), `toGlific` in `src/common/FlowEngine.ts` (writing),
+**Code.** `src/services/GlificFlowJson.ts` (`fromGlific` reads, `toGlific` writes; `npm run check:flow-json` checks the round trip),
 dialog in `src/containers/Flow/FlowPanels/FlowPanels.tsx`.
 
 ## Behaviour
@@ -15,7 +15,9 @@ dialog in `src/containers/Flow/FlowPanels/FlowPanels.tsx`.
 - Collections, fields, flows, templates and interactive messages named in the file are added to the pickers.
 
 ## Acceptance criteria
-1. Importing a file exported by this editor gives a flow with the same steps, texts, rules and connections.
+1. Importing a file exported by this editor gives exactly the same flow, and exporting it again gives the
+   same file. A Glific file keeps its node, action, exit, category and case uuids through import and
+   export, and actions with no matching step stay in the file even though they are not shown.
 2. Every conversion or omission on import is listed in the summary; nothing is dropped silently.
 3. Import replaces the canvas only after the user confirms.
 4. A file with no flows is rejected with a plain message.

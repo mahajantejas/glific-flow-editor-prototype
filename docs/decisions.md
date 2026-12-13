@@ -26,6 +26,7 @@ design question.
 | 19 | No window on top of a window. Creating an interactive message, template or AI assistant happens inline in the step; the full template workspace replaces the step while open. | Modal-on-modal was disorienting. |
 | 20 | The repo keeps HeroUI and Tailwind rather than rewriting to MUI. | A rewrite would change how things look and behave, and this repo is a reference, not production code. Differences from glific-frontend are listed in the README. |
 | 21 | All data access goes through `src/api`; AI answers come back as the same edit operations a live model would emit. | So engineering can connect the backend and Glific AI without touching the interface. |
+| 22 | Flows are stored as Glific flow JSON. The one-action-per-step model lives only in the editor's memory, with a converter at the edge. | Keeps the design (decision 1) without inventing a second storage format, and keeps existing flows loadable. |
 
 ## Declined for now
 

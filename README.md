@@ -118,7 +118,7 @@ saving twice gives the same file.
 
 - A flow file written by this editor reloads exactly as it was.
 - A Glific flow file keeps its node, action, exit, category and case uuids through a load and save. This was
-  checked against the 37 sample flows in `glific/priv/data/flows`; one path is lost in one of them (below).
+  checked against the 38 sample flows in `glific/priv/data/flows`; one path is lost in one of them (below).
 - New steps get ids worked out from the flow's uuid, so they do not change from one save to the next.
 - Actions the editor has no step for (labels, anything unknown) are not shown but are kept in the file.
 - The editor keeps its own notes under `_ui.editor` in the file (each step's form state, the flow's

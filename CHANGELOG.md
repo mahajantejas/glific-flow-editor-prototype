@@ -12,8 +12,11 @@ What changed is how the project is organised, so that developers can pick it up:
 - Everything that will one day come from the Glific backend or Glific AI (collections, templates, sheets,
   the assistant's answers, translations) now comes through one clearly marked layer with sample data behind it.
 - Every piece of text on screen is listed in one file, so wording can be changed and translated in one place.
-- Documentation was added: what each screen is ready for, a spec per feature, notes for connecting the
-  backend, a log of design decisions, and working rules.
+- Flows are now loaded and saved in Glific's own flow file format, and a flow keeps its ids when saved.
+  A few mistakes in exported files were fixed along the way (for example the language codes for Marathi,
+  Punjabi, Bengali and Kannada).
+- Documentation was added straight after this tag: what each screen is ready for, a spec per feature, notes
+  for connecting the backend, a log of design decisions, and working rules.
 
 ## v0.1-baseline
 

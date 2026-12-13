@@ -20,5 +20,6 @@
 4. A duplicate keyword is flagged before the dialog is closed.
 
 ## Not in the prototype
-- Nothing is saved to a server; revisions are this session's history and are lost on reload.
+- Saving and publishing go through the mock layer (`saveFlow`, `publishFlow`), which keeps nothing after a
+  reload. Revisions are this session's history.
 - Only "th", "help" and "stop" are treated as taken keywords (sample data).

@@ -60,20 +60,48 @@ AI Assistant, image reading, Bhashini, geolocation, certificate) in `FUNCTIONS`
 
 ## Flows (`src/api/flows.ts`)
 
+Flows cross this layer as **Glific flow files** (`GlificFlowFile` in `src/api/types.ts`): the export shape
+`{ flows: [{ definition, keywords }] }`. `src/services/FlowSync.ts` is the only caller; it converts to and from
+the editor's working model with `src/services/GlificFlowJson.ts`.
+
 | Function | Returns today | Stands in for |
 |---|---|---|
-| `getSampleFlow(id)` | One of three sample flows: Registration, a large survey, or empty | `GET /flow-editor/revisions/<uuid>` (load a flow's definition) plus the `flows(filter: { uuid })` query for name, keywords and settings |
+| `getFlow(id)` | One of three sample flows as a Glific flow file: Registration, a large survey, or empty | `GET /flow-editor/revisions/<uuid>` for the definition, plus the `flows(filter: { uuid })` query for name, keywords and flags |
+| `saveFlow(file)` | `{ uuid }`. The file is kept in memory until the page reloads. Called about a second after every change | `POST /flow-editor/revisions/<uuid>` |
+| `publishFlow(uuid)` | `{ success: true, errors: [] }` | `publishFlow(uuid)` mutation, which returns `errors { message category blocking nodeUuid }` |
 
-Not yet behind the api, and to be added with the flow JSON work:
+Not behind the api:
 
-- **Save.** The flow lives only in the browser. Real call: `POST /flow-editor/revisions/<uuid>` on each change.
-- **Publish.** The Publish button marks the flow as published in the browser. Real call: `publishFlow(uuid)`,
-  which returns `errors { message category blocking nodeUuid }`.
 - **Revisions.** The revision list is this session's undo history. Real call: `GET /flow-editor/revisions/<uuid>`.
-- **Export / import.** Done in the browser by `src/services/GlificFlowJson.ts`. Real calls: `exportFlow(id)`
-  and the `importFlow` mutation.
-- **Edit lock.** The prototype has no "someone else is editing" state. Real calls: `flowGet(id, isForced)`
-  and `releaseFlow`.
+- **Export / import.** Done in the browser with the same converter. Real calls: `exportFlow(id)` and the
+  `importFlow` mutation. The real export also lists `contact_field`, `collections` and
+  `interactive_templates`; the prototype's export does not.
+- **Edit lock.** No "someone else is editing" state. Real calls: `flowGet(id, isForced)` and `releaseFlow`.
+- **Flow record fields.** Description and the flags (active, pinned, background, ignore keywords, skip
+  validation) are fields on the flow record in Glific (`updateFlow`). Here they ride along under
+  `_ui.editor` in the file.
+
+❓ **Publish errors.** `publishFlow` can return blocking errors with a `nodeUuid`. The Publish dialog shows the
+editor's own checks and does not yet show what the backend returns. Step uuids are stable, so backend errors
+can be pointed at the right step.
+
+❓ **`_ui.editor`.** The editor stores its own notes in the definition under `_ui.editor` (each step's form
+state, guarded by a fingerprint of the node). Is extra data under `_ui` acceptable to the backend, including
+its size? If not, the converter has to rebuild every step from the Glific fields alone, and the gaps in the
+README's "Flow data" table become visible to users.
+
+❓ **Real ids.** See "Names, not ids" above. Until the getters return real ids, saved files refer to
+collections, flows, templates and sheets by ids derived from their names.
+
+❓ **Inline interactive messages, sheet-driven options, the intent Failure path.** See the README's
+"Flow data" table. Each needs a decision before the converter can be called complete.
+
+❓ **Unverified details in what the converter writes.** The result name and confidence argument for Branch by
+Intent, the Success test after a Google Sheet step, the `_ui` config for a contact-field split, and the
+attachment prefixes for "Upload Attachment" and "Expression" were inferred from sample flows, not confirmed.
+
+❓ **Autosave cadence.** The prototype saves 800 ms after the last change. Is one revision per pause
+acceptable for revision history?
 
 ❓ **Checks.** The Issues panel runs its own checks in the browser (`validate` in `src/common/FlowEngine.ts`).
 The backend returns its own list on publish. Should the live checks call the backend, mirror its rules in
@@ -84,10 +112,8 @@ a simplified reading of expressions. The current product runs the real engine th
 (`draft:<keyword>`). The preview's design (skins, logs side panel, "Try a reply") is the reference; the engine
 behind it should be the real one.
 
-## Flow JSON
-
-See the "Flow data" section of the README for the list of differences between the prototype's working model
-and Glific flow JSON, and the mapping.
+The full list of differences between the editor's working model and Glific flow JSON is in the "Flow data"
+section of the README.
 
 ## AI (`src/api/ai.ts`)
 
