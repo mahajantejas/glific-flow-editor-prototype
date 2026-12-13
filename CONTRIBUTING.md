@@ -1,6 +1,7 @@
 # How we work in this repo
 
-This repo is the source of truth for the flow editor prototype. The published artifact is only a build of it.
+This repo is the source of truth for the flow editor prototype. The review site the team looks at
+(https://glific-flow-editor.netlify.app/) is only a build of it.
 
 ## The four rules
 
@@ -10,8 +11,9 @@ This repo is the source of truth for the flow editor prototype. The published ar
 3. **Every reviewed iteration gets a tag and a CHANGELOG entry.** Tags continue the series
    `v0.3-<short-name>`, `v0.4-<short-name>`, and so on. The CHANGELOG entry describes what changed in the
    design, in words a non-developer can follow.
-4. **The artifact is only ever published from a tag**, and the tag goes in the artifact's version label.
-   Never publish from a branch or from uncommitted work.
+4. **The review site is only ever published from a tag**, and the tag is named in the deploy message.
+   Never publish from a branch or from uncommitted work. The same holds for the Claude artifact copy, with
+   the tag in its version label.
 
 ## A normal round
 
@@ -33,7 +35,8 @@ git tag -a v0.3-<short-name> -m "<one line on what this iteration is>"
 git push origin main v0.3-<short-name>
 ```
 
-Then publish the artifact from that tag (see "Publishing a build to the artifact" in the README).
+Then publish the review site from that tag (see "Publishing a build to the review site" in the README)
+and tell the team which tag is live.
 
 ## What a pull request must keep true
 

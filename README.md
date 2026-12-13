@@ -6,9 +6,14 @@ to be shipped. It exists so that the design can be tried, reviewed and then rebu
 
 - Everything runs in the browser on sample data. Nothing is saved between page loads.
 - The AI assistant is scripted. No model is called.
-- This repo is the source of truth. The published artifact is a build of one of its tags.
+- This repo is the source of truth. The review site is a build of one of its tags.
 
-Published build: https://claude.ai/artifact/2gHUcaNMMiSYhoQDGwPtk6
+**Review link for the team: https://glific-flow-editor.netlify.app/**
+
+The link is public: anyone who has it can open it. Keep the sample data fictional.
+
+An older copy is also kept as a Claude artifact, shared inside the organisation only:
+https://claude.ai/artifact/2gHUcaNMMiSYhoQDGwPtk6
 
 ## Run it
 
@@ -30,9 +35,10 @@ Then open http://localhost:5173.
 | `npm run extract-translations` | Regenerate `src/i18n/en/en.json` from the `t('…')` calls in the code |
 | `npm run check:flow-json` | Check that flows survive a save and load as Glific flow JSON |
 
-## Publishing a build to the artifact
+## Publishing a build to the review site
 
-The artifact is only ever published from a tag (see `CONTRIBUTING.md`).
+The review site is only ever updated from a tag (see `CONTRIBUTING.md`), so the team always sees a reviewed
+design.
 
 ```bash
 git switch --detach v0.3-<short-name>
@@ -40,11 +46,24 @@ npm ci
 npm run build
 ```
 
-Then, in a Claude session with this folder open, ask Claude to publish `dist/` to the artifact above with the
-tag as the version label, for example: "Publish dist/ to the Glific Flow Editor artifact, version label
-v0.3-variable-picker." Claude uploads `dist/index.html` and the files in `dist/assets/`, and removes the
-previous build's hashed files. The build uses relative paths (`base: './'` in `vite.config.ts`) so it works
-at the artifact's address without changes.
+Then put the `dist/` folder on Netlify, either by dragging it onto the site's **Deploys** page or with the
+Netlify command line:
+
+```bash
+npx netlify deploy --prod --dir=dist
+```
+
+Name the tag in the deploy message, and tell the team which tag is live. The build uses relative paths
+(`base: './'` in `vite.config.ts`) and needs no settings on Netlify.
+
+If the Netlify site is connected to this repo so that it builds by itself, set its production branch to
+`main`, build command `npm run build`, publish directory `dist`. It then follows `main`, which holds only
+reviewed work, and each tag marks what the team was shown.
+
+### The Claude artifact (optional)
+
+To refresh the artifact copy as well, build from the same tag, then in a Claude session with this folder
+open ask: "Publish dist/ to the Glific Flow Editor artifact, version label v0.3-<short-name>."
 
 ## Where things are
 
