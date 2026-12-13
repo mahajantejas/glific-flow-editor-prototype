@@ -2,7 +2,7 @@
 import dagre from '@dagrejs/dagre';
 import { t } from 'i18next';
 import type { Flow, FlowNode } from './FlowModel';
-import { DEFS, FUNCTIONS, isRouter, listSections, OPERATORS, replyInfo, replyMode, type Rule } from './StepRegistry';
+import { DEFS, isRouter, listSections, OPERATORS, replyInfo, replyMode, type Rule } from './StepRegistry';
 import type { Assets } from '../api/types';
 
 /* ---------------- shared helpers ---------------- */
@@ -297,96 +297,4 @@ export function explain(flow: Flow): string[] {
   };
   walk(flow.startId, 0);
   return lines;
-}
-
-/* ---------------- export to Glific / RapidPro flow JSON ---------------- */
-const uuid = () => crypto.randomUUID();
-const secs = (t: string) => { const [n, u] = (t || '5 minutes').split(' '); return +n * ({ minute: 60, hour: 3600, day: 86400, week: 604800 } as any)[(u || 'minute').replace(/s$/, '')] || 300; };
-
-export function toGlific(flow: Flow, assets: Assets) {
-  const ids: Record<string, string> = Object.fromEntries(flow.nodes.map((n) => [n.id, uuid()]));
-  const ui: Record<string, any> = {};
-  const localization: Record<string, any> = {};
-  const nodes = flow.nodes.filter((n) => n.ai?.kind !== 'removed').map((n) => {
-    const c = n.config;
-    const d = DEFS[n.type];
-    const actionId = uuid();
-    const exits = n.exits.map((e) => ({ uuid: uuid(), destination_uuid: e.to ? ids[e.to] : null, _name: e.name }));
-    const categories = exits.map((e) => ({ uuid: uuid(), name: e._name, exit_uuid: e.uuid }));
-    const cat = (name: string) => categories.find((x) => x.name === name)?.uuid;
-    const cases = ((c.rules || []) as Rule[]).map((r) => ({ uuid: uuid(), type: r.op, arguments: [r.value, r.value2].filter((x) => x !== undefined && x !== ''), category_uuid: cat(r.category), _id: r.id }));
-    const sw = (operand: string, extra: any = {}, cs: any[] = cases) => ({ type: 'switch', operand, cases: cs.map(({ _id, ...k }) => k), categories, default_category_uuid: cat('Other') || categories[categories.length - 1]?.uuid, ...(c.resultName ? { result_name: c.resultName } : {}), ...extra });
-    const okCase = (type: string, args: string[]) => [{ uuid: uuid(), type, arguments: args, category_uuid: categories[0]?.uuid }];
-    const names = (a: string[]) => (a || []).map((name) => ({ uuid: uuid(), name }));
-    let actions: any[] = [];
-    let router: any;
-    let uiType = 'execute_actions';
-    const A = (o: any) => (actions = [{ uuid: actionId, type: d.glific, ...o }]);
-    switch (n.type) {
-      case 'send_msg':
-      case 'send_interactive_msg': {
-        const t = c.useTemplate ? assets.templates.find((x) => x.name === c.template) : null;
-        const im = c.useSaved ? assets.interactives.find((x) => x.name === c.interactive) : null;
-        const m = t || c.useSaved ? 'none' : replyMode(c);
-        const inline = (body: any, extra: any = {}) => (actions = [{ uuid: actionId, type: 'send_interactive_msg', name: `inline_${n.id}`, text: JSON.stringify(body), labels: [], attachment_url: c.attachments?.[0]?.url || '', attachment_type: '', ...extra }]);
-        const opt = (title: string, description?: string) => ({ type: 'text', title, ...(description ? { description } : {}) });
-        if (c.useSaved) actions = [{ uuid: actionId, type: 'send_interactive_msg', id: assets.interactives.indexOf(im!) + 1, name: c.interactive, text: JSON.stringify(im ? { type: im.kind === 'List' ? 'list' : 'quick_reply', content: { type: 'text', text: im.body }, options: im.options.map((title) => opt(title)) } : {}), labels: [], attachment_url: '', attachment_type: '' }];
-        else if (m === 'location') inline({ type: 'location_request_message', body: { type: 'text', text: c.text }, action: { name: 'send_location', label: c.locLabel || 'Send location' } });
-        else if (m === 'list') inline({ type: 'list', title: c.header || c.listTitle, body: c.text, ...(c.footer ? { footer: c.footer } : {}), globalButtons: [{ type: 'text', title: c.listTitle }], items: listSections(c).map((sec) => ({ title: sec.title || c.listTitle, options: sec.rows.filter((r) => r.title).map((r) => opt(r.title, r.desc)) })) });
-        else if (m === 'quick') inline({ type: 'quick_reply', content: { type: 'text', ...(c.header ? { header: c.header } : {}), text: c.text, ...(c.footer ? { caption: c.footer } : {}) }, options: ((c.buttons || []) as string[]).filter(Boolean).map((title) => opt(title)) });
-        else if (m === 'sheet') {
-          const cols: string[] = c.sheetCols || [];
-          const v = (col: string) => `@results.${c.sheetResult || 'options'}.${col}`;
-          inline(c.sheetShow === 'list' ? { type: 'list', title: c.listTitle, body: c.text, globalButtons: [{ type: 'text', title: c.listTitle }], items: [{ title: c.listTitle, options: cols.map((col) => opt(v(col))) }] } : { type: 'quick_reply', content: { type: 'text', text: c.text }, options: cols.map((col) => opt(v(col))) },
-            { isChecked: true, paramsCount: String(cols.length), params: cols.map(v), sheet: { name: c.sheet, tab: c.sheetTab, row: c.sheetRow, result_name: c.sheetResult || 'options' } });
-        } else actions = [{ uuid: actionId, type: 'send_msg', text: c.text || '', attachments: (c.attachments || []).map((a: any) => `${a.type.split(' ')[0].toLowerCase()}:${a.url}`), quick_replies: [], labels: [], ...(t ? { templating: { uuid: uuid(), template: { uuid: uuid(), name: t.name }, variables: c.templateVars || [] } } : {}) }];
-        break;
-      }
-      case 'send_broadcast': A({ text: c.text || '', contacts: names(c.contacts), groups: [], attachments: [], ...(c.template ? { templating: { uuid: uuid(), template: { uuid: uuid(), name: c.template }, variables: [] } } : {}) }); break;
-      case 'add_contact_groups': A({ groups: names(c.collections) }); break;
-      case 'remove_contact_groups': A({ groups: names(c.collections), all_groups: !!c.all }); break;
-      case 'set_contact_field':
-        if (c.field === 'Name') actions = [{ uuid: actionId, type: 'set_contact_name', name: c.value }];
-        else if (c.field === 'Language') actions = [{ uuid: actionId, type: 'set_contact_language', language: c.value }];
-        else if (c.field === 'Channel') actions = [{ uuid: actionId, type: 'set_contact_channel', channel: { uuid: uuid(), name: c.value } }];
-        else A({ field: { key: c.field, name: c.field }, value: c.value });
-        break;
-      case 'set_contact_fields': A({ fields: (c.rows || []).filter((r: any) => r.field).map((r: any) => ({ field: { key: r.field, name: r.field }, value: r.value || '' })) }); break;
-      case 'set_wa_group_field': A({ field: { key: c.field, name: c.field }, value: c.value }); break;
-      case 'set_run_result': A({ name: c.name, value: c.value, category: c.category }); break;
-      case 'set_run_results': A({ results: (c.rows || []).filter((r: any) => r.name) }); break;
-      case 'start_session': A({ flow: { uuid: uuid(), name: c.flow }, contacts: [], groups: names(c.recipients), create_contact: false, exclusions: { in_a_flow: !!c.skip } }); break;
-      case 'wait_for_response': uiType = n.type; router = sw('@input.text', { wait: { type: 'msg', ...(c.timeoutOn ? { timeout: { seconds: secs(c.timeout), category_uuid: cat('No Response') } } : {}) } }); break;
-      case 'wait_for_time': case 'wait_for_result': uiType = n.type; A({ delay: String((+c.days || 0) * 86400 + (+c.hours || 0) * 3600 + (+c.minutes || 0) * 60) }); router = sw('@input.text', {}, []); break;
-      case 'set_contact_profile': uiType = n.type; A({ profile_type: c.action, value: c.action === 'Create Profile' ? { name: c.name, type: c.ptype } : c.name, result_name: 'profile' }); router = sw('@results.profile', {}, okCase('has_category', ['Success'])); break;
-      case 'call_webhook': uiType = 'split_by_webhook'; A({ method: c.method, url: c.url, headers: Object.fromEntries((c.headers || []).map((h: any) => [h.k, h.v])), body: c.body, result_name: c.resultName }); router = sw('@webhook.status', {}, okCase('has_number_between', ['200', '299'])); break;
-      case 'link_google_sheet': { uiType = n.type; const sh = assets.sheets.find((x) => x.name === c.sheet); const cols = sh?.tabs.find((t) => t.name === c.tab)?.columns || []; A({ action_type: c.action === 'Read a row' ? 'READ' : 'WRITE', name: c.sheet, url: sh?.url || '', sheet_id: sh ? assets.sheets.indexOf(sh) + 1 : 0, ...(c.action === 'Read a row' ? { row: c.row } : { row_data: cols.map((k) => c.cells?.[k] || ''), range: `${c.tab}!${c.mode === 'Overwrite starting at a cell' ? c.cell || 'A1' : 'A:A'}` }), result_name: c.resultName || 'sheet' }); router = sw(`@results.${c.resultName || 'sheet'}`, {}, okCase('has_category', ['Success'])); break; }
-      case 'open_ticket': uiType = 'split_by_ticket'; A({ topic: { uuid: uuid(), name: c.topic }, body: c.body, assignee: c.assignee ? { name: c.assignee } : null, result_name: 'ticket' }); router = sw('@results.ticket', {}, okCase('has_category', ['Success'])); break;
-      case 'enter_flow': uiType = 'split_by_subflow'; A({ flow: { uuid: uuid(), name: c.flow } }); router = sw('@child.run.status', {}, [{ uuid: uuid(), type: 'has_only_text', arguments: ['completed'], category_uuid: cat('Complete') }, { uuid: uuid(), type: 'has_only_text', arguments: ['expired'], category_uuid: cat('Expired') }]); break;
-      case 'split_by_intent': uiType = n.type; actions = [{ uuid: actionId, type: 'call_classifier', classifier: { uuid: uuid(), name: c.classifier }, input: c.input, result_name: '_intent' }]; router = sw('@results._intent', {}, cases.map((k) => ({ ...k, type: 'has_top_intent' }))); break;
-      case 'split_by_expression': uiType = n.type; router = sw(c.operand); break;
-      case 'split_by_contact_field': uiType = n.type; router = sw(`@contact.${['Name', 'Channel', 'Language'].includes(c.field) ? c.field.toLowerCase() : `fields.${c.field}`}`); break;
-      case 'split_by_run_result': uiType = n.type; router = sw(`@results.${c.result}`); break;
-      case 'split_by_random': uiType = n.type; router = { type: 'random', categories, ...(c.resultName ? { result_name: c.resultName } : {}) }; break;
-      default:
-        if (d.fn) { uiType = 'split_by_webhook'; const f = FUNCTIONS.find((x) => x.fn === d.fn)!; A({ method: 'FUNCTION', url: d.fn, headers: { Accept: 'application/json' }, body: JSON.stringify(Object.fromEntries(f.params.map((p) => [p.key, c[`p_${p.key}`]]))), result_name: c.resultName }); router = sw('@webhook.status', {}, okCase('has_number_between', ['200', '299'])); }
-        break;
-      case 'split_by_groups': uiType = n.type; router = sw('@contact.groups', {}, (c.collections || []).map((g: string) => ({ uuid: uuid(), type: 'has_group', arguments: [g, g], category_uuid: cat(g) }))); break;
-    }
-    ui[ids[n.id]] = { type: uiType, position: { left: n.x, top: n.y } };
-    for (const [lang, tr] of Object.entries(flow.i18n)) {
-      const L = (localization[lang.slice(0, 2).toLowerCase()] ||= {});
-      if (tr[`${n.id}.text`]) L[actionId] = { text: [tr[`${n.id}.text`]] };
-      for (const k of cases) if (tr[`${n.id}.arg.${k._id}`]) L[k.uuid] = { arguments: [tr[`${n.id}.arg.${k._id}`]] };
-      for (const k of categories) if (tr[`${n.id}.cat.${k.name}`]) L[k.uuid] = { name: [tr[`${n.id}.cat.${k.name}`]] };
-    }
-    return { uuid: ids[n.id], actions, ...(router ? { router } : {}), exits: exits.map(({ _name, ...e }) => e) };
-  });
-  // start node first, as the engine treats the first node as the entry point
-  nodes.sort((a, b) => (a.uuid === ids[flow.startId || ''] ? -1 : b.uuid === ids[flow.startId || ''] ? 1 : 0));
-  return {
-    uuid: uuid(), name: flow.name, type: 'messaging', language: 'base', revision: 1, spec_version: '13.2.0', expire_after_minutes: 10080,
-    nodes, localization,
-    _ui: { nodes: ui, stickies: Object.fromEntries(flow.stickies.map((s) => [uuid(), { position: { left: s.x, top: s.y }, title: s.title, body: s.body, color: s.color }])) },
-  };
 }

@@ -6,7 +6,7 @@ import { validate } from './common/FlowEngine';
 import { NodeEditor } from './containers/Flow/NodeEditor/NodeEditor';
 import { useStore } from './store/FlowStore';
 import { Phone } from './components/simulator/Simulator';
-import { getSampleFlow } from './api';
+import { loadFlow } from './services/FlowSync';
 import type { SampleFlowId } from './api/types';
 import { exportFlow, FlowSettings, ImportDialog, IssuesPanel, PublishDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
 import glificMark from './assets/images/glific-mark.png';
@@ -19,7 +19,7 @@ function Header() {
   const set = useStore((s) => s.set);
   const [more, setMore] = useState(false);
   const [dlg, setDlg] = useState<'settings' | 'translate' | 'publish' | 'import' | null>(null);
-  const load = async (id: SampleFlowId) => { const f = await getSampleFlow(id); useStore.setState({ flow: f, past: [], future: [], revisions: [], selectedId: null, published: null, chat: [] }); setMore(false); };
+  const load = async (id: SampleFlowId) => { const f = await loadFlow(id); useStore.setState({ flow: f, past: [], future: [], revisions: [], selectedId: null, published: null, chat: [] }); setMore(false); };
   const publishedAt = useStore((s) => s.publishedAt);
   const side = useStore((s) => s.side);
   const lang = useStore((s) => s.lang);

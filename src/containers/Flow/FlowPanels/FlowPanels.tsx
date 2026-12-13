@@ -2,8 +2,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { t } from 'i18next';
 import { flowsIn, fromGlific } from '../../../services/GlificFlowJson';
+import { flowFile, publishCurrentFlow } from '../../../services/FlowSync';
 import { autoTranslate, IssueList } from '../FlowAssistant/FlowAssistant';
-import { toGlific, validate } from '../../../common/FlowEngine';
+import { validate } from '../../../common/FlowEngine';
 import { translatables } from '../NodeEditor/NodeEditor';
 import { useStore } from '../../../store/FlowStore';
 import { Button, Check, Chip, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
@@ -131,12 +132,12 @@ export function TranslateDialog({ onClose }: { onClose: () => void }) {
 export function PublishDialog({ onClose }: { onClose: () => void }) {
   const flow = useStore((s) => s.flow);
   const lang = useStore((s) => s.lang);
-  const { publish, set } = useStore.getState();
+  const { set } = useStore.getState();
   const issues = useMemo(() => validate(flow, lang), [flow, lang]);
   const errors = issues.filter((i) => i.level === 'error');
   const pending = flow.nodes.filter((n) => n.ai).length;
   return (
-    <Dialog open onClose={onClose} title={errors.length || pending ? t('Before you publish') : t('Ready to publish?')} footer={<><Button variant="tertiary" onPress={() => { set({ side: 'issues' }); onClose(); }}>{t('Modify')}</Button><Button isDisabled={pending > 0} onPress={() => { publish(); onClose(); }} data-testid="publish-confirm">{errors.length ? t('Publish anyway') : t('Publish')}</Button></>}>
+    <Dialog open onClose={onClose} title={errors.length || pending ? t('Before you publish') : t('Ready to publish?')} footer={<><Button variant="tertiary" onPress={() => { set({ side: 'issues' }); onClose(); }}>{t('Modify')}</Button><Button isDisabled={pending > 0} onPress={() => { void publishCurrentFlow(); onClose(); }} data-testid="publish-confirm">{errors.length ? t('Publish anyway') : t('Publish')}</Button></>}>
       {pending > 0 && <div className="mb-2 rounded-lg bg-hover p-2 text-[13px]">{pending > 1 ? t('{{n}} AI changes are still waiting for you to keep or discard.', { n: pending }) : t('{{n}} AI change is still waiting for you to keep or discard.', { n: pending })}</div>}
       {issues.length ? <IssueList issues={issues} /> : <div className="text-[13px]">{t('No problems found. The published flow will be live for contacts using “{{keywords}}”.', { keywords: flow.keywords })}</div>}
     </Dialog>
@@ -145,7 +146,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
 
 export function exportFlow() {
   const st = useStore.getState();
-  const blob = new Blob([JSON.stringify({ flows: [{ definition: toGlific(st.flow, st.assets), keywords: st.flow.keywords.split(',').map((k) => k.trim()).filter(Boolean) }] }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(flowFile(st.flow), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${st.flow.name.replace(/\s+/g, '_')}.json`;

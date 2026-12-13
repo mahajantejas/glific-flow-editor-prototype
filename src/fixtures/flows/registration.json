@@ -1,0 +1,581 @@
+{
+  "flows": [
+    {
+      "definition": {
+        "uuid": "71935cc5-0920-4196-8360-297c562c83b5",
+        "name": "Registration",
+        "type": "messaging",
+        "language": "base",
+        "spec_version": "13.1.0",
+        "expire_after_minutes": 10080,
+        "vars": [
+          "71935cc5-0920-4196-8360-297c562c83b5"
+        ],
+        "nodes": [
+          {
+            "uuid": "1746de88-41bd-4bd3-8529-fc34a23c8d44",
+            "actions": [
+              {
+                "uuid": "e7565527-9d08-464e-89ec-b7b09f9e7c52",
+                "type": "send_msg",
+                "text": "Namaste! Welcome to the Poshan nutrition programme. Would you like weekly tips for you and your baby? Reply yes or no.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "5eb61463-774d-4593-83fb-dd0c3196076b",
+                "destination_uuid": "2244298a-0eb7-4e75-8d45-3450b35283ab"
+              }
+            ]
+          },
+          {
+            "uuid": "2244298a-0eb7-4e75-8d45-3450b35283ab",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "933f8633-14e0-4ece-8055-14d731296cc0",
+                  "type": "has_any_word",
+                  "arguments": [
+                    "yes"
+                  ],
+                  "category_uuid": "8a7e10f4-dd37-438c-88b8-1806b802ba5c"
+                },
+                {
+                  "uuid": "98f23ad0-614b-41d1-8382-d7a837fe4a95",
+                  "type": "has_any_word",
+                  "arguments": [
+                    "no"
+                  ],
+                  "category_uuid": "1526d584-82a4-4585-8ea8-28903998d83f"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "8a7e10f4-dd37-438c-88b8-1806b802ba5c",
+                  "name": "Yes",
+                  "exit_uuid": "7eeeddc5-0da8-42dc-819b-83f2e140fdea"
+                },
+                {
+                  "uuid": "1526d584-82a4-4585-8ea8-28903998d83f",
+                  "name": "No",
+                  "exit_uuid": "b1853c77-f75c-4be6-891a-6a12f61b16b5"
+                },
+                {
+                  "uuid": "055b9dd9-92a2-4d2c-8667-0c603458d68f",
+                  "name": "Other",
+                  "exit_uuid": "a906db63-2b0a-46f8-8b39-40e9cf253f83"
+                }
+              ],
+              "default_category_uuid": "055b9dd9-92a2-4d2c-8667-0c603458d68f",
+              "result_name": "consent",
+              "wait": {
+                "type": "msg"
+              }
+            },
+            "exits": [
+              {
+                "uuid": "7eeeddc5-0da8-42dc-819b-83f2e140fdea",
+                "destination_uuid": "703ed5ae-3cca-47a1-85d8-723bf413b713"
+              },
+              {
+                "uuid": "b1853c77-f75c-4be6-891a-6a12f61b16b5",
+                "destination_uuid": "3a240083-1ec2-47a0-8782-34a4bc0a9767"
+              },
+              {
+                "uuid": "a906db63-2b0a-46f8-8b39-40e9cf253f83",
+                "destination_uuid": null
+              }
+            ]
+          },
+          {
+            "uuid": "703ed5ae-3cca-47a1-85d8-723bf413b713",
+            "actions": [
+              {
+                "uuid": "a73484b8-22e6-4bc9-8f30-8cbaca57e967",
+                "type": "send_msg",
+                "text": "Wonderful. What is your name?",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "b159c13e-2df5-49a1-8903-a6084e21d4d2",
+                "destination_uuid": "85bd2c08-2700-4fd6-873b-91619bbccce4"
+              }
+            ]
+          },
+          {
+            "uuid": "85bd2c08-2700-4fd6-873b-91619bbccce4",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [],
+              "categories": [
+                {
+                  "uuid": "bd80b70d-6683-4ca7-887a-f2198dfe1a87",
+                  "name": "Other",
+                  "exit_uuid": "153bb545-7a42-4da0-8fc6-cdc59653b3ad"
+                }
+              ],
+              "default_category_uuid": "bd80b70d-6683-4ca7-887a-f2198dfe1a87",
+              "result_name": "name",
+              "wait": {
+                "type": "msg"
+              }
+            },
+            "exits": [
+              {
+                "uuid": "153bb545-7a42-4da0-8fc6-cdc59653b3ad",
+                "destination_uuid": "369f6b6c-ab83-4d37-88e4-5daac0aa9c3e"
+              }
+            ]
+          },
+          {
+            "uuid": "369f6b6c-ab83-4d37-88e4-5daac0aa9c3e",
+            "actions": [
+              {
+                "uuid": "3b11fd16-d05b-42e4-8034-04fedfb7a02c",
+                "type": "set_contact_name",
+                "name": "@results.name"
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "1a36f25f-1681-472a-892b-91a13578ff05",
+                "destination_uuid": "16724398-4445-4546-8454-d30b01585b5b"
+              }
+            ]
+          },
+          {
+            "uuid": "16724398-4445-4546-8454-d30b01585b5b",
+            "actions": [
+              {
+                "uuid": "72a11a23-550a-49a1-84a2-bb2d474e83b7",
+                "type": "add_contact_groups",
+                "groups": [
+                  {
+                    "uuid": "7ade6394-c46f-4fec-8bb2-96285f8a25bd",
+                    "name": "New mothers"
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "c145f2ca-9f52-49cc-81cc-94d594b422ba",
+                "destination_uuid": "e40d3bb0-61f9-4bfc-8f63-4eeb88b6da2a"
+              }
+            ]
+          },
+          {
+            "uuid": "e40d3bb0-61f9-4bfc-8f63-4eeb88b6da2a",
+            "actions": [
+              {
+                "uuid": "f81f529e-c201-43fc-855c-24f56c2ce007",
+                "type": "send_msg",
+                "text": "Thank you @contact.name. You will get your first tip on Monday.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "a262f3a6-2a1b-4cf9-8789-6d24d03971ce",
+                "destination_uuid": null
+              }
+            ]
+          },
+          {
+            "uuid": "3a240083-1ec2-47a0-8782-34a4bc0a9767",
+            "actions": [
+              {
+                "uuid": "c7412183-fa7b-4d1b-816b-5bcf63de09e0",
+                "type": "send_msg",
+                "text": "No problem. Send JOIN any time if you change your mind.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "2b8b8a52-a6d5-401b-869b-218af4d524f5",
+                "destination_uuid": null
+              }
+            ]
+          }
+        ],
+        "localization": {},
+        "_ui": {
+          "nodes": {
+            "1746de88-41bd-4bd3-8529-fc34a23c8d44": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 26.67
+              }
+            },
+            "2244298a-0eb7-4e75-8d45-3450b35283ab": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 153.33
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "703ed5ae-3cca-47a1-85d8-723bf413b713": {
+              "type": "execute_actions",
+              "position": {
+                "left": 82.76,
+                "top": 293.33
+              }
+            },
+            "85bd2c08-2700-4fd6-873b-91619bbccce4": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 82.76,
+                "top": 413.33
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "369f6b6c-ab83-4d37-88e4-5daac0aa9c3e": {
+              "type": "execute_actions",
+              "position": {
+                "left": 82.76,
+                "top": 533.33
+              }
+            },
+            "16724398-4445-4546-8454-d30b01585b5b": {
+              "type": "execute_actions",
+              "position": {
+                "left": 82.76,
+                "top": 640
+              }
+            },
+            "e40d3bb0-61f9-4bfc-8f63-4eeb88b6da2a": {
+              "type": "execute_actions",
+              "position": {
+                "left": 82.76,
+                "top": 746.67
+              }
+            },
+            "3a240083-1ec2-47a0-8782-34a4bc0a9767": {
+              "type": "execute_actions",
+              "position": {
+                "left": 386.21,
+                "top": 293.33
+              }
+            }
+          },
+          "stickies": {
+            "7a632406-2958-4492-87b8-c902c015cd86": {
+              "position": {
+                "left": 441.38,
+                "top": 40
+              },
+              "title": "Owner: Lata",
+              "body": "Registration flow for the Poshan pilot. Ask before changing consent wording.",
+              "color": "yellow"
+            }
+          },
+          "editor": {
+            "v": 1,
+            "description": "",
+            "channel": "WhatsApp",
+            "settings": {
+              "active": true,
+              "pinned": false,
+              "ignoreKeywords": false,
+              "background": false,
+              "skipValidation": false
+            },
+            "steps": {
+              "1746de88-41bd-4bd3-8529-fc34a23c8d44": {
+                "id": "42dc",
+                "type": "send_msg",
+                "config": {
+                  "text": "Namaste! Welcome to the Poshan nutrition programme. Would you like weekly tips for you and your baby? Reply yes or no.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "1746de88-41bd-4bd3-8529-fc34a23c8d44",
+                  "action": "e7565527-9d08-464e-89ec-b7b09f9e7c52",
+                  "exits": {
+                    "Next": "5eb61463-774d-4593-83fb-dd0c3196076b"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "e14348d2"
+              },
+              "2244298a-0eb7-4e75-8d45-3450b35283ab": {
+                "id": "6076",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "3dda",
+                      "op": "has_any_word",
+                      "value": "yes",
+                      "category": "Yes"
+                    },
+                    {
+                      "id": "28ec",
+                      "op": "has_any_word",
+                      "value": "no",
+                      "category": "No"
+                    }
+                  ],
+                  "resultName": "consent",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": false,
+                  "timeout": "5 minutes"
+                },
+                "glific": {
+                  "node": "2244298a-0eb7-4e75-8d45-3450b35283ab",
+                  "action": "54f23215-078e-4e2b-8284-9b6d40ca7a2f",
+                  "exits": {
+                    "Yes": "7eeeddc5-0da8-42dc-819b-83f2e140fdea",
+                    "No": "b1853c77-f75c-4be6-891a-6a12f61b16b5",
+                    "Other": "a906db63-2b0a-46f8-8b39-40e9cf253f83"
+                  },
+                  "categories": {
+                    "Yes": "8a7e10f4-dd37-438c-88b8-1806b802ba5c",
+                    "No": "1526d584-82a4-4585-8ea8-28903998d83f",
+                    "Other": "055b9dd9-92a2-4d2c-8667-0c603458d68f"
+                  },
+                  "cases": {
+                    "3dda": "933f8633-14e0-4ece-8055-14d731296cc0",
+                    "28ec": "98f23ad0-614b-41d1-8382-d7a837fe4a95"
+                  }
+                },
+                "cases": {
+                  "933f8633-14e0-4ece-8055-14d731296cc0": "3dda",
+                  "98f23ad0-614b-41d1-8382-d7a837fe4a95": "28ec"
+                },
+                "hash": "feeda4ed"
+              },
+              "703ed5ae-3cca-47a1-85d8-723bf413b713": {
+                "id": "4c48",
+                "type": "send_msg",
+                "config": {
+                  "text": "Wonderful. What is your name?",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "703ed5ae-3cca-47a1-85d8-723bf413b713",
+                  "action": "a73484b8-22e6-4bc9-8f30-8cbaca57e967",
+                  "exits": {
+                    "Next": "b159c13e-2df5-49a1-8903-a6084e21d4d2"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "cb367a43"
+              },
+              "85bd2c08-2700-4fd6-873b-91619bbccce4": {
+                "id": "3ad3",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [],
+                  "resultName": "name",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": false,
+                  "timeout": "5 minutes"
+                },
+                "glific": {
+                  "node": "85bd2c08-2700-4fd6-873b-91619bbccce4",
+                  "action": "ff710b49-92bd-495b-836e-2f1fca5dcdf0",
+                  "exits": {
+                    "Other": "153bb545-7a42-4da0-8fc6-cdc59653b3ad"
+                  },
+                  "categories": {
+                    "Other": "bd80b70d-6683-4ca7-887a-f2198dfe1a87"
+                  },
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "6e89e6a3"
+              },
+              "369f6b6c-ab83-4d37-88e4-5daac0aa9c3e": {
+                "id": "d818",
+                "type": "set_contact_field",
+                "config": {
+                  "field": "Name",
+                  "value": "@results.name"
+                },
+                "glific": {
+                  "node": "369f6b6c-ab83-4d37-88e4-5daac0aa9c3e",
+                  "action": "3b11fd16-d05b-42e4-8034-04fedfb7a02c",
+                  "exits": {
+                    "Next": "1a36f25f-1681-472a-892b-91a13578ff05"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "6251b2a2"
+              },
+              "16724398-4445-4546-8454-d30b01585b5b": {
+                "id": "4240",
+                "type": "add_contact_groups",
+                "config": {
+                  "collections": [
+                    "New mothers"
+                  ]
+                },
+                "glific": {
+                  "node": "16724398-4445-4546-8454-d30b01585b5b",
+                  "action": "72a11a23-550a-49a1-84a2-bb2d474e83b7",
+                  "exits": {
+                    "Next": "c145f2ca-9f52-49cc-81cc-94d594b422ba"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "abb9145d"
+              },
+              "e40d3bb0-61f9-4bfc-8f63-4eeb88b6da2a": {
+                "id": "949e",
+                "type": "send_msg",
+                "config": {
+                  "text": "Thank you @contact.name. You will get your first tip on Monday.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "e40d3bb0-61f9-4bfc-8f63-4eeb88b6da2a",
+                  "action": "f81f529e-c201-43fc-855c-24f56c2ce007",
+                  "exits": {
+                    "Next": "a262f3a6-2a1b-4cf9-8789-6d24d03971ce"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "b059de5a"
+              },
+              "3a240083-1ec2-47a0-8782-34a4bc0a9767": {
+                "id": "604f",
+                "type": "send_msg",
+                "config": {
+                  "text": "No problem. Send JOIN any time if you change your mind.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "3a240083-1ec2-47a0-8782-34a4bc0a9767",
+                  "action": "c7412183-fa7b-4d1b-816b-5bcf63de09e0",
+                  "exits": {
+                    "Next": "2b8b8a52-a6d5-401b-869b-218af4d524f5"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "d60812f0"
+              }
+            }
+          }
+        }
+      },
+      "keywords": [
+        "join",
+        "start"
+      ]
+    }
+  ]
+}

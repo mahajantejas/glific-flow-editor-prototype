@@ -5,8 +5,9 @@
 import { explain, reachable, validate, type Issue } from '../common/FlowEngine';
 import { makeNode, uid, type AiOp, type Flow } from '../common/FlowModel';
 import { DEFS, isReq, isRouter, type Rule } from '../common/StepRegistry';
-import { sampleFlow } from '../fixtures/flows';
-import type { AssistantReply, Assets, FixProposal, MessageDraft, StepAnswer, StepContext, StepQuestion } from './types';
+import registration from '../fixtures/flows/registration.json';
+import { fromGlific } from '../services/GlificFlowJson';
+import { emptyAssets, type AssistantReply, type Assets, type FixProposal, type MessageDraft, type StepAnswer, type StepContext, type StepQuestion } from './types';
 
 type Ctx = StepContext;
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -17,7 +18,7 @@ function buildOps(flow: Flow): { ops: AiOp[]; review: { text: string; nodeId: st
   const ops: AiOp[] = [];
   let base = flow;
   if (!flow.nodes.length) {
-    base = sampleFlow();
+    base = fromGlific(structuredClone(registration), 0, emptyAssets()).flow;
     for (const n of base.nodes) ops.push({ op: 'add', node: n });
   }
   const seen = reachable(base);

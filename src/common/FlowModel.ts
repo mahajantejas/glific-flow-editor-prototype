@@ -3,6 +3,8 @@ import { DEFS } from './StepRegistry';
 
 export type Exit = { id: string; name: string; to: string | null };
 export type AiMark = { kind: 'added' | 'changed' | 'removed'; prev?: { type: string; config: Record<string, any>; exits: Exit[] } };
+/** Ids and leftovers from the Glific flow file a step was loaded from, so saving writes the same ids back. Exits and categories are keyed by path name, cases by rule id. */
+export type GlificIds = { node?: string; action?: string; templating?: string; exits?: Record<string, string>; categories?: Record<string, string>; cases?: Record<string, string>; caseList?: string[]; timeoutSeconds?: number; labels?: any[]; before?: any[]; after?: any[]; placeholder?: boolean };
 export type FlowNode = {
   id: string;
   type: string;
@@ -11,10 +13,13 @@ export type FlowNode = {
   y: number;
   exits: Exit[];
   ai?: AiMark;
+  glific?: GlificIds;
 };
 export type Sticky = { id: string; x: number; y: number; title: string; body: string; color: string };
 export type Flow = {
   id: string;
+  /** The flow's uuid in Glific. */
+  uuid?: string;
   name: string;
   keywords: string;
   description: string;
@@ -57,7 +62,7 @@ export type AiOp =
   | { op: 'remove'; id: string };
 
 export const blankFlow = (name: string, keywords: string): Flow => ({
-  id: 'f-' + Math.random().toString(16).slice(2, 8), name, keywords, description: '', channel: 'WhatsApp',
+  id: 'f-' + Math.random().toString(16).slice(2, 8), uuid: crypto.randomUUID(), name, keywords, description: '', channel: 'WhatsApp',
   settings: { active: true, pinned: false, ignoreKeywords: false, background: false, skipValidation: false },
   startId: null, nodes: [], stickies: [], i18n: {},
 });

@@ -1,0 +1,4078 @@
+{
+  "flows": [
+    {
+      "definition": {
+        "uuid": "bcef3bd2-c8a2-4891-b63d-a019d722bb9b",
+        "name": "Feedback survey (large)",
+        "type": "messaging",
+        "language": "base",
+        "spec_version": "13.1.0",
+        "expire_after_minutes": 10080,
+        "vars": [
+          "bcef3bd2-c8a2-4891-b63d-a019d722bb9b"
+        ],
+        "nodes": [
+          {
+            "uuid": "3bcd6f3a-7ad8-45ba-82ec-374a270592da",
+            "actions": [
+              {
+                "uuid": "78847659-6446-4da0-8423-96b0c76dc4ea",
+                "type": "send_msg",
+                "text": "Question 1 of 12: how useful was tip 1? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "c0931399-a3e1-4f40-8c2b-f9993791939f",
+                "destination_uuid": "6376c23e-48a3-4de5-82d0-71f7f615ed10"
+              }
+            ]
+          },
+          {
+            "uuid": "6376c23e-48a3-4de5-82d0-71f7f615ed10",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "c1769ddc-fdf5-4b13-871c-872d2db6ee8a",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "87175dd2-beca-4b35-8ff6-4be9a8d82ad7"
+                },
+                {
+                  "uuid": "1c920622-72db-46ab-87f0-f222f9fbb55d",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "d62bd5ac-4e28-4d55-894c-8e91dcb0f12e"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "87175dd2-beca-4b35-8ff6-4be9a8d82ad7",
+                  "name": "Low",
+                  "exit_uuid": "92d22256-3e76-4dee-830d-855c8edd1e37"
+                },
+                {
+                  "uuid": "d62bd5ac-4e28-4d55-894c-8e91dcb0f12e",
+                  "name": "High",
+                  "exit_uuid": "e335e95b-5bb5-43e3-8558-428c9fa0e47e"
+                },
+                {
+                  "uuid": "19e7624b-14a2-494d-8d34-3a757b438e01",
+                  "name": "Other",
+                  "exit_uuid": "92231263-9101-4e97-835a-14a24fc8e59d"
+                },
+                {
+                  "uuid": "2dfc4a14-5990-4043-8692-b4addd3fc148",
+                  "name": "No Response",
+                  "exit_uuid": "b944558b-bec4-4d0a-895a-ca8e20ffc607"
+                }
+              ],
+              "default_category_uuid": "19e7624b-14a2-494d-8d34-3a757b438e01",
+              "result_name": "q1",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "2dfc4a14-5990-4043-8692-b4addd3fc148"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "92d22256-3e76-4dee-830d-855c8edd1e37",
+                "destination_uuid": "2f5522d4-98e3-4d3a-8f9f-453a8c6de3d2"
+              },
+              {
+                "uuid": "e335e95b-5bb5-43e3-8558-428c9fa0e47e",
+                "destination_uuid": "0b2d0290-cd1d-4cc9-813f-7de66c55c4f7"
+              },
+              {
+                "uuid": "92231263-9101-4e97-835a-14a24fc8e59d",
+                "destination_uuid": "ec5b5781-964b-43bf-8c57-91d04e0149b5"
+              },
+              {
+                "uuid": "b944558b-bec4-4d0a-895a-ca8e20ffc607",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "2f5522d4-98e3-4d3a-8f9f-453a8c6de3d2",
+            "actions": [
+              {
+                "uuid": "0a5f02f3-0aa4-4855-86d9-a6f6dbe12150",
+                "type": "send_msg",
+                "text": "Sorry tip 1 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "18714eed-381d-446d-8c91-c208571eed29",
+                "destination_uuid": "0b2d0290-cd1d-4cc9-813f-7de66c55c4f7"
+              }
+            ]
+          },
+          {
+            "uuid": "ec5b5781-964b-43bf-8c57-91d04e0149b5",
+            "actions": [
+              {
+                "uuid": "bdcf6308-0375-4087-8f99-a01f837061a0",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "528b7f0b-332a-4e5e-8fa8-86b1e13c73da",
+                "destination_uuid": "6376c23e-48a3-4de5-82d0-71f7f615ed10"
+              }
+            ]
+          },
+          {
+            "uuid": "0b2d0290-cd1d-4cc9-813f-7de66c55c4f7",
+            "actions": [
+              {
+                "uuid": "4fb7f300-333f-4fdf-8249-8efc19f02d4e",
+                "type": "send_msg",
+                "text": "Question 2 of 12: how useful was tip 2? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "9e6edfe3-bd1e-4399-8c2a-27a026733244",
+                "destination_uuid": "a074decc-0df6-42b9-8993-dc7a11677793"
+              }
+            ]
+          },
+          {
+            "uuid": "a074decc-0df6-42b9-8993-dc7a11677793",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "485adafe-833c-451d-8213-ded93575e4a5",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "fafaed07-53f3-43e3-8a69-5fa062068456"
+                },
+                {
+                  "uuid": "2f03b27c-902f-4f59-8891-bdd40d3a7e6e",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "5db636c7-0369-4e33-8e01-0a706b0a3cbd"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "fafaed07-53f3-43e3-8a69-5fa062068456",
+                  "name": "Low",
+                  "exit_uuid": "a25c1b56-c2e9-4a1e-8640-71d3c61e91a2"
+                },
+                {
+                  "uuid": "5db636c7-0369-4e33-8e01-0a706b0a3cbd",
+                  "name": "High",
+                  "exit_uuid": "e11effc0-c7b7-4ea8-8841-830e2567f003"
+                },
+                {
+                  "uuid": "64c6679b-1e08-4a76-835a-4e7f5d78df5a",
+                  "name": "Other",
+                  "exit_uuid": "ce4d2bd2-fb98-4dad-8f71-42ac5e18ff24"
+                },
+                {
+                  "uuid": "bf41fb04-ce8d-4e33-8f28-b0444734043d",
+                  "name": "No Response",
+                  "exit_uuid": "661f97a8-1f56-4f07-8b6b-e23f2114ff22"
+                }
+              ],
+              "default_category_uuid": "64c6679b-1e08-4a76-835a-4e7f5d78df5a",
+              "result_name": "q2",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "bf41fb04-ce8d-4e33-8f28-b0444734043d"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "a25c1b56-c2e9-4a1e-8640-71d3c61e91a2",
+                "destination_uuid": "3dacdb49-c324-4859-8067-b281b22ddc14"
+              },
+              {
+                "uuid": "e11effc0-c7b7-4ea8-8841-830e2567f003",
+                "destination_uuid": "d1f9fbbd-8029-4e1f-8445-ce290e1d6e6b"
+              },
+              {
+                "uuid": "ce4d2bd2-fb98-4dad-8f71-42ac5e18ff24",
+                "destination_uuid": "d30f793b-d326-46a0-81c0-bcfa14831a13"
+              },
+              {
+                "uuid": "661f97a8-1f56-4f07-8b6b-e23f2114ff22",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "3dacdb49-c324-4859-8067-b281b22ddc14",
+            "actions": [
+              {
+                "uuid": "a2aa1388-b4ca-4038-80e5-50371ed300d4",
+                "type": "send_msg",
+                "text": "Sorry tip 2 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "f4274500-af3a-4597-8299-e34bb048b779",
+                "destination_uuid": "d1f9fbbd-8029-4e1f-8445-ce290e1d6e6b"
+              }
+            ]
+          },
+          {
+            "uuid": "d30f793b-d326-46a0-81c0-bcfa14831a13",
+            "actions": [
+              {
+                "uuid": "e8981418-4f16-4744-8ccd-a3961e3746f8",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "e6b23737-1c91-4aec-8d94-14d94fd78d82",
+                "destination_uuid": "a074decc-0df6-42b9-8993-dc7a11677793"
+              }
+            ]
+          },
+          {
+            "uuid": "d1f9fbbd-8029-4e1f-8445-ce290e1d6e6b",
+            "actions": [
+              {
+                "uuid": "9c17a4aa-6444-446c-818d-eb21ac73aa08",
+                "type": "send_msg",
+                "text": "Question 3 of 12: how useful was tip 3? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "36e6f868-bcd7-4d29-882b-523eeb67ac0f",
+                "destination_uuid": "c48f7668-53f1-43af-8306-6c8387d40829"
+              }
+            ]
+          },
+          {
+            "uuid": "c48f7668-53f1-43af-8306-6c8387d40829",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "96cf7e7a-1b4b-424d-86bb-4a339ead3adf",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "b181acd4-d227-431c-83f8-e81ec9c0b74b"
+                },
+                {
+                  "uuid": "ba089494-cc69-42e4-8ae7-f68ee4b6bcca",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "449c57f4-210a-48ec-87b2-3079a015f298"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "b181acd4-d227-431c-83f8-e81ec9c0b74b",
+                  "name": "Low",
+                  "exit_uuid": "25b3bbd9-e5b3-4ba8-8c0e-2cf1c639b106"
+                },
+                {
+                  "uuid": "449c57f4-210a-48ec-87b2-3079a015f298",
+                  "name": "High",
+                  "exit_uuid": "da73b9e7-15b4-43af-886f-79701833f617"
+                },
+                {
+                  "uuid": "77a5d236-8a21-49ad-81bc-31bf2d514c65",
+                  "name": "Other",
+                  "exit_uuid": "92e3d84c-b165-4407-8d8f-0501b0eda01b"
+                },
+                {
+                  "uuid": "4686773b-c602-4d35-8f22-d12b81c99221",
+                  "name": "No Response",
+                  "exit_uuid": "5ca8e61f-8185-48a6-8d50-c02d2c2c4678"
+                }
+              ],
+              "default_category_uuid": "77a5d236-8a21-49ad-81bc-31bf2d514c65",
+              "result_name": "q3",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "4686773b-c602-4d35-8f22-d12b81c99221"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "25b3bbd9-e5b3-4ba8-8c0e-2cf1c639b106",
+                "destination_uuid": "b95ecd0c-be41-439e-8c9d-a368ea45071e"
+              },
+              {
+                "uuid": "da73b9e7-15b4-43af-886f-79701833f617",
+                "destination_uuid": "f760b9af-d477-4bac-8704-6351dcc34d49"
+              },
+              {
+                "uuid": "92e3d84c-b165-4407-8d8f-0501b0eda01b",
+                "destination_uuid": "0ae4f2d2-e733-46df-8b30-6d626a2965e2"
+              },
+              {
+                "uuid": "5ca8e61f-8185-48a6-8d50-c02d2c2c4678",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "b95ecd0c-be41-439e-8c9d-a368ea45071e",
+            "actions": [
+              {
+                "uuid": "7487649f-5970-44d2-803f-78d3877d74ff",
+                "type": "send_msg",
+                "text": "Sorry tip 3 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "68e71c5d-570e-473b-8218-6d8f3353a4ee",
+                "destination_uuid": "f760b9af-d477-4bac-8704-6351dcc34d49"
+              }
+            ]
+          },
+          {
+            "uuid": "0ae4f2d2-e733-46df-8b30-6d626a2965e2",
+            "actions": [
+              {
+                "uuid": "55685d95-2941-40ed-87b9-90e4da746fa5",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "249c4d1d-5b64-44ae-8793-100325b75f1d",
+                "destination_uuid": "c48f7668-53f1-43af-8306-6c8387d40829"
+              }
+            ]
+          },
+          {
+            "uuid": "f760b9af-d477-4bac-8704-6351dcc34d49",
+            "actions": [
+              {
+                "uuid": "2d6d3d54-2ce0-45b1-848b-1ef910916e40",
+                "type": "send_msg",
+                "text": "Question 4 of 12: how useful was tip 4? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "1c6e4185-f0aa-4f35-8c7e-ca024e14e2a9",
+                "destination_uuid": "e78589e8-1058-4d22-8e83-6743ffc19d23"
+              }
+            ]
+          },
+          {
+            "uuid": "e78589e8-1058-4d22-8e83-6743ffc19d23",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "6c47d81f-9efd-44ea-8e10-7e2949f08cda",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "6910efb8-2d94-4310-800d-be43b9ffd62d"
+                },
+                {
+                  "uuid": "a0569173-7e44-458f-8fbf-c4b19bac930a",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "8239b98a-cd8b-49e4-87d0-5d61d95b0ac2"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "6910efb8-2d94-4310-800d-be43b9ffd62d",
+                  "name": "Low",
+                  "exit_uuid": "8d947e35-7e21-404f-8c34-282cd152c81d"
+                },
+                {
+                  "uuid": "8239b98a-cd8b-49e4-87d0-5d61d95b0ac2",
+                  "name": "High",
+                  "exit_uuid": "32c97987-ff8c-49c3-8541-1d133c854bfc"
+                },
+                {
+                  "uuid": "cc1a31ac-18ef-4a6f-87d7-ab1c55fff545",
+                  "name": "Other",
+                  "exit_uuid": "837f7a32-1da7-40ac-8be2-b91b8aa61306"
+                },
+                {
+                  "uuid": "65ec7788-7fcb-4575-8b86-81745880e476",
+                  "name": "No Response",
+                  "exit_uuid": "dc023726-fe5c-44bd-8ad5-610d1254b5e9"
+                }
+              ],
+              "default_category_uuid": "cc1a31ac-18ef-4a6f-87d7-ab1c55fff545",
+              "result_name": "q4",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "65ec7788-7fcb-4575-8b86-81745880e476"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "8d947e35-7e21-404f-8c34-282cd152c81d",
+                "destination_uuid": "ee1410f1-d1f0-40db-8a07-99f694e1059e"
+              },
+              {
+                "uuid": "32c97987-ff8c-49c3-8541-1d133c854bfc",
+                "destination_uuid": "d311d1be-783d-4237-8b02-c4c0a22251d0"
+              },
+              {
+                "uuid": "837f7a32-1da7-40ac-8be2-b91b8aa61306",
+                "destination_uuid": "261246b1-edb0-4a83-81c8-b632f60d5db2"
+              },
+              {
+                "uuid": "dc023726-fe5c-44bd-8ad5-610d1254b5e9",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "ee1410f1-d1f0-40db-8a07-99f694e1059e",
+            "actions": [
+              {
+                "uuid": "68f5aab5-1303-42c4-83d7-b5ad87ab3319",
+                "type": "send_msg",
+                "text": "Sorry tip 4 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "d67c43e6-b0bc-4ce5-8ea3-e62ab2d083f2",
+                "destination_uuid": "d311d1be-783d-4237-8b02-c4c0a22251d0"
+              }
+            ]
+          },
+          {
+            "uuid": "261246b1-edb0-4a83-81c8-b632f60d5db2",
+            "actions": [
+              {
+                "uuid": "6b7c5fa4-7d82-4550-825e-b7dc861f0120",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "e4efa2bc-272a-48e3-8ae6-06aa27ddc751",
+                "destination_uuid": "e78589e8-1058-4d22-8e83-6743ffc19d23"
+              }
+            ]
+          },
+          {
+            "uuid": "d311d1be-783d-4237-8b02-c4c0a22251d0",
+            "actions": [
+              {
+                "uuid": "0faa9b53-b622-4a1e-8de7-f4b4b00e0e0d",
+                "type": "send_msg",
+                "text": "Question 5 of 12: how useful was tip 5? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "57fbd787-57ba-400d-8c18-884725a1cee9",
+                "destination_uuid": "b5b20a25-9df1-40d4-8923-c5497336e7ef"
+              }
+            ]
+          },
+          {
+            "uuid": "b5b20a25-9df1-40d4-8923-c5497336e7ef",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "d90ccba3-0c0f-4151-82eb-e4891567694f",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "5f720bd6-82d9-4ea4-8495-1daebaed9a76"
+                },
+                {
+                  "uuid": "ef3991ad-1064-4e70-8b09-1f5ba5741af9",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "982de588-bfb3-4b8f-89e5-d17b33f37862"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "5f720bd6-82d9-4ea4-8495-1daebaed9a76",
+                  "name": "Low",
+                  "exit_uuid": "33a31e73-ffc8-4cd4-830c-1707e78a7156"
+                },
+                {
+                  "uuid": "982de588-bfb3-4b8f-89e5-d17b33f37862",
+                  "name": "High",
+                  "exit_uuid": "b6ac633b-73d7-4e62-875f-d513588d1b32"
+                },
+                {
+                  "uuid": "55b230f0-e892-4b9d-8a9b-60e20f09918d",
+                  "name": "Other",
+                  "exit_uuid": "08f84fd8-c71b-45a9-84c4-83af1dd91a9c"
+                },
+                {
+                  "uuid": "7715a247-4007-4455-8744-d1897984da28",
+                  "name": "No Response",
+                  "exit_uuid": "9c9455da-5c08-448d-8e3c-a4ab4de65fd4"
+                }
+              ],
+              "default_category_uuid": "55b230f0-e892-4b9d-8a9b-60e20f09918d",
+              "result_name": "q5",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "7715a247-4007-4455-8744-d1897984da28"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "33a31e73-ffc8-4cd4-830c-1707e78a7156",
+                "destination_uuid": "56460c13-a970-40e7-84cd-d41a036358a7"
+              },
+              {
+                "uuid": "b6ac633b-73d7-4e62-875f-d513588d1b32",
+                "destination_uuid": "bdbaf519-8678-4bd1-8e77-4e8b6db8fc9f"
+              },
+              {
+                "uuid": "08f84fd8-c71b-45a9-84c4-83af1dd91a9c",
+                "destination_uuid": "140190b0-3c52-4b51-82a3-6e3420f278ea"
+              },
+              {
+                "uuid": "9c9455da-5c08-448d-8e3c-a4ab4de65fd4",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "56460c13-a970-40e7-84cd-d41a036358a7",
+            "actions": [
+              {
+                "uuid": "b836a574-3aa4-4ef8-8e57-7b086a8a225c",
+                "type": "send_msg",
+                "text": "Sorry tip 5 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "05097dc2-09fe-4d5f-851b-6345c9fe5e9a",
+                "destination_uuid": "bdbaf519-8678-4bd1-8e77-4e8b6db8fc9f"
+              }
+            ]
+          },
+          {
+            "uuid": "140190b0-3c52-4b51-82a3-6e3420f278ea",
+            "actions": [
+              {
+                "uuid": "3f039471-1bf1-49d8-8499-622b141f6b3a",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "feef1d90-b63f-418f-841d-f761f9c4b08b",
+                "destination_uuid": "b5b20a25-9df1-40d4-8923-c5497336e7ef"
+              }
+            ]
+          },
+          {
+            "uuid": "bdbaf519-8678-4bd1-8e77-4e8b6db8fc9f",
+            "actions": [
+              {
+                "uuid": "a13d2149-4537-42cd-8fd7-1fa1c2f49bc4",
+                "type": "send_msg",
+                "text": "Question 6 of 12: how useful was tip 6? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "e8f4b140-a716-4546-8266-04d753f26642",
+                "destination_uuid": "2c9aa7ac-ac0b-4995-8bb6-5aea1df8c87c"
+              }
+            ]
+          },
+          {
+            "uuid": "2c9aa7ac-ac0b-4995-8bb6-5aea1df8c87c",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "b16e7229-fd5c-45f6-8ecd-2d5566f90f66",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "894462fb-bb2a-4c22-8d6b-81af2ec3a63d"
+                },
+                {
+                  "uuid": "88259e80-3bcd-4b60-814f-9356e85733d5",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "a12bad91-c4f1-4b15-8271-52984b280b71"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "894462fb-bb2a-4c22-8d6b-81af2ec3a63d",
+                  "name": "Low",
+                  "exit_uuid": "2087400c-2b11-4f7d-892c-f4b11d4ff3fe"
+                },
+                {
+                  "uuid": "a12bad91-c4f1-4b15-8271-52984b280b71",
+                  "name": "High",
+                  "exit_uuid": "4b047cdf-0086-44a3-863f-9e66c3e856a3"
+                },
+                {
+                  "uuid": "50eebdee-9b69-4c44-8aa0-85c5d195b2fe",
+                  "name": "Other",
+                  "exit_uuid": "47274b3a-701b-40ce-81d4-cd31a35885ca"
+                },
+                {
+                  "uuid": "fb24263d-2b62-4ec6-8627-de9505503a8b",
+                  "name": "No Response",
+                  "exit_uuid": "94d75dc9-74f7-484f-8a04-8ff07756d102"
+                }
+              ],
+              "default_category_uuid": "50eebdee-9b69-4c44-8aa0-85c5d195b2fe",
+              "result_name": "q6",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "fb24263d-2b62-4ec6-8627-de9505503a8b"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "2087400c-2b11-4f7d-892c-f4b11d4ff3fe",
+                "destination_uuid": "7421d2b5-ba8b-48ab-816e-438d85717e8c"
+              },
+              {
+                "uuid": "4b047cdf-0086-44a3-863f-9e66c3e856a3",
+                "destination_uuid": "e5619409-345f-4bfc-8d95-bdcacf3e5008"
+              },
+              {
+                "uuid": "47274b3a-701b-40ce-81d4-cd31a35885ca",
+                "destination_uuid": "07572047-a6c6-4158-8493-be8cc3bffc53"
+              },
+              {
+                "uuid": "94d75dc9-74f7-484f-8a04-8ff07756d102",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "7421d2b5-ba8b-48ab-816e-438d85717e8c",
+            "actions": [
+              {
+                "uuid": "fa3172b1-16c9-46d8-8d0f-00ef64bda17f",
+                "type": "send_msg",
+                "text": "Sorry tip 6 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "452521ec-9e73-4070-823d-c29b11db547e",
+                "destination_uuid": "e5619409-345f-4bfc-8d95-bdcacf3e5008"
+              }
+            ]
+          },
+          {
+            "uuid": "07572047-a6c6-4158-8493-be8cc3bffc53",
+            "actions": [
+              {
+                "uuid": "a353dc32-7dc7-4729-82ec-c16880cb228a",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "482c29c3-21a9-4c8d-8eb3-34bcbb8fd017",
+                "destination_uuid": "2c9aa7ac-ac0b-4995-8bb6-5aea1df8c87c"
+              }
+            ]
+          },
+          {
+            "uuid": "e5619409-345f-4bfc-8d95-bdcacf3e5008",
+            "actions": [
+              {
+                "uuid": "9a47416c-ecee-412b-87ad-d8ef27a9dbe3",
+                "type": "send_msg",
+                "text": "Question 7 of 12: how useful was tip 7? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "e81026cd-e399-4e1c-8f60-e3dc5960b8ad",
+                "destination_uuid": "913e5d5b-db26-470e-867b-52df8221d39d"
+              }
+            ]
+          },
+          {
+            "uuid": "913e5d5b-db26-470e-867b-52df8221d39d",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "1577caa1-19a1-442a-8db3-993be815e8ce",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "ce976946-067a-4a05-8bb7-2ea1e18a06a5"
+                },
+                {
+                  "uuid": "023c5137-87c2-49ec-897a-92067975cc5c",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "3f878ac3-202e-46b7-8810-226d4501a089"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "ce976946-067a-4a05-8bb7-2ea1e18a06a5",
+                  "name": "Low",
+                  "exit_uuid": "9fb1fbc2-c6b9-4d75-89f0-d4cfc2977864"
+                },
+                {
+                  "uuid": "3f878ac3-202e-46b7-8810-226d4501a089",
+                  "name": "High",
+                  "exit_uuid": "310ed877-7a06-4134-8e90-f3240add334c"
+                },
+                {
+                  "uuid": "c0820489-cd00-436f-8ea0-32e12dcd0096",
+                  "name": "Other",
+                  "exit_uuid": "ce0e413d-49d5-442d-8984-ac75806f91d9"
+                },
+                {
+                  "uuid": "8be17003-8362-4583-8611-c9f1074cc53b",
+                  "name": "No Response",
+                  "exit_uuid": "168a0555-94f0-4f52-8902-72f397f0e7c9"
+                }
+              ],
+              "default_category_uuid": "c0820489-cd00-436f-8ea0-32e12dcd0096",
+              "result_name": "q7",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "8be17003-8362-4583-8611-c9f1074cc53b"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "9fb1fbc2-c6b9-4d75-89f0-d4cfc2977864",
+                "destination_uuid": "9a0602d4-2bdf-4655-8a5c-bd6f5169822f"
+              },
+              {
+                "uuid": "310ed877-7a06-4134-8e90-f3240add334c",
+                "destination_uuid": "7f1e2299-2e57-40d4-805d-2f6645218857"
+              },
+              {
+                "uuid": "ce0e413d-49d5-442d-8984-ac75806f91d9",
+                "destination_uuid": "55dfbaa4-079c-4066-88a9-8f683c73d465"
+              },
+              {
+                "uuid": "168a0555-94f0-4f52-8902-72f397f0e7c9",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "9a0602d4-2bdf-4655-8a5c-bd6f5169822f",
+            "actions": [
+              {
+                "uuid": "451c3297-c3fe-4afa-8ff0-22197b47de03",
+                "type": "send_msg",
+                "text": "Sorry tip 7 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "ea48b5d4-b2ae-4ccf-8cf4-72b36456b5ca",
+                "destination_uuid": "7f1e2299-2e57-40d4-805d-2f6645218857"
+              }
+            ]
+          },
+          {
+            "uuid": "55dfbaa4-079c-4066-88a9-8f683c73d465",
+            "actions": [
+              {
+                "uuid": "dfef092b-0ebc-400c-8769-bc39d91c59ca",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "6300c2a3-1e90-4f3e-8364-9726e0c1ac5e",
+                "destination_uuid": "913e5d5b-db26-470e-867b-52df8221d39d"
+              }
+            ]
+          },
+          {
+            "uuid": "7f1e2299-2e57-40d4-805d-2f6645218857",
+            "actions": [
+              {
+                "uuid": "a3fe1a60-2754-41ed-8d3f-cc2e7138700d",
+                "type": "send_msg",
+                "text": "Question 8 of 12: how useful was tip 8? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "1393f6ed-aa22-4222-8dfe-06a70c4da638",
+                "destination_uuid": "e2287a45-dd71-4610-8809-b372570b49e8"
+              }
+            ]
+          },
+          {
+            "uuid": "e2287a45-dd71-4610-8809-b372570b49e8",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "342ae34e-b913-4fec-895d-ffc9df9545f3",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "e85783a0-73fd-42e5-8f71-e23d8c679f1e"
+                },
+                {
+                  "uuid": "fdd6dbab-e8b0-4f15-813c-f398e36738d4",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "000faa2a-6831-4f72-87c2-0f85ae53d623"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "e85783a0-73fd-42e5-8f71-e23d8c679f1e",
+                  "name": "Low",
+                  "exit_uuid": "07517164-e7cf-4928-8b6c-6eed1a5b60bc"
+                },
+                {
+                  "uuid": "000faa2a-6831-4f72-87c2-0f85ae53d623",
+                  "name": "High",
+                  "exit_uuid": "ae0bc32c-d7b1-42b5-8b2f-8efecf73fb42"
+                },
+                {
+                  "uuid": "f3e1fdc5-42ea-49cf-8726-f07ce82b82de",
+                  "name": "Other",
+                  "exit_uuid": "bc9e750a-b505-4eee-8a04-b5691736c099"
+                },
+                {
+                  "uuid": "8eb94e3f-aa30-421c-816e-2cff8e24ba17",
+                  "name": "No Response",
+                  "exit_uuid": "8a3cdec7-c8d3-40f8-8530-59ea17122c22"
+                }
+              ],
+              "default_category_uuid": "f3e1fdc5-42ea-49cf-8726-f07ce82b82de",
+              "result_name": "q8",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "8eb94e3f-aa30-421c-816e-2cff8e24ba17"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "07517164-e7cf-4928-8b6c-6eed1a5b60bc",
+                "destination_uuid": "4c33cc20-f0ff-4e67-88e2-f161d260320a"
+              },
+              {
+                "uuid": "ae0bc32c-d7b1-42b5-8b2f-8efecf73fb42",
+                "destination_uuid": "92627e24-d271-43e3-8c75-5e204b4d1ab8"
+              },
+              {
+                "uuid": "bc9e750a-b505-4eee-8a04-b5691736c099",
+                "destination_uuid": "bfb04bc2-0652-4d0c-80e4-0c91ad046d79"
+              },
+              {
+                "uuid": "8a3cdec7-c8d3-40f8-8530-59ea17122c22",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "4c33cc20-f0ff-4e67-88e2-f161d260320a",
+            "actions": [
+              {
+                "uuid": "4a6aafe6-45da-4aa3-8547-37762e83ee2f",
+                "type": "send_msg",
+                "text": "Sorry tip 8 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "6b1c512b-37cd-45ae-8278-b3fbf25a9d55",
+                "destination_uuid": "92627e24-d271-43e3-8c75-5e204b4d1ab8"
+              }
+            ]
+          },
+          {
+            "uuid": "bfb04bc2-0652-4d0c-80e4-0c91ad046d79",
+            "actions": [
+              {
+                "uuid": "55531982-ac94-4a18-8856-55f08c129696",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "294dc6d9-99da-4796-8825-f75e71a4c268",
+                "destination_uuid": "e2287a45-dd71-4610-8809-b372570b49e8"
+              }
+            ]
+          },
+          {
+            "uuid": "92627e24-d271-43e3-8c75-5e204b4d1ab8",
+            "actions": [
+              {
+                "uuid": "d117ff50-8ea7-4880-898c-586afb6ac346",
+                "type": "send_msg",
+                "text": "Question 9 of 12: how useful was tip 9? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "05360850-be98-4e89-8171-4b018a940c17",
+                "destination_uuid": "61b58974-c26c-4c83-8835-b88d620681ac"
+              }
+            ]
+          },
+          {
+            "uuid": "61b58974-c26c-4c83-8835-b88d620681ac",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "8e8d29b4-fdba-47bd-8492-7bd69270fbcc",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "bcad0522-ce86-43ab-8814-850083922727"
+                },
+                {
+                  "uuid": "119477cd-2c55-4649-830e-54a10d05c686",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "e798c2c4-d4f4-4743-8809-4b8b56b8bc29"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "bcad0522-ce86-43ab-8814-850083922727",
+                  "name": "Low",
+                  "exit_uuid": "be83ad84-fe66-40c3-8a00-bb980ce11fea"
+                },
+                {
+                  "uuid": "e798c2c4-d4f4-4743-8809-4b8b56b8bc29",
+                  "name": "High",
+                  "exit_uuid": "c95375b3-602f-4906-8c70-572a673e47de"
+                },
+                {
+                  "uuid": "9c6a2f70-429b-456e-8c42-0d54e1498a26",
+                  "name": "Other",
+                  "exit_uuid": "d5dbea96-5ce1-4176-8b5f-c5eb8c78a979"
+                },
+                {
+                  "uuid": "c5338c63-deea-4fcb-8a9b-5d0d5991e222",
+                  "name": "No Response",
+                  "exit_uuid": "52b5a36c-0ac2-471e-8751-b48b74a7792c"
+                }
+              ],
+              "default_category_uuid": "9c6a2f70-429b-456e-8c42-0d54e1498a26",
+              "result_name": "q9",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "c5338c63-deea-4fcb-8a9b-5d0d5991e222"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "be83ad84-fe66-40c3-8a00-bb980ce11fea",
+                "destination_uuid": "9a397ca4-25b2-4961-87ec-37be708b20ad"
+              },
+              {
+                "uuid": "c95375b3-602f-4906-8c70-572a673e47de",
+                "destination_uuid": "ea77aa1a-39ac-4384-8cd5-7860de0b4c90"
+              },
+              {
+                "uuid": "d5dbea96-5ce1-4176-8b5f-c5eb8c78a979",
+                "destination_uuid": "bb79ccab-9f5d-4913-8df1-29879adba27c"
+              },
+              {
+                "uuid": "52b5a36c-0ac2-471e-8751-b48b74a7792c",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "9a397ca4-25b2-4961-87ec-37be708b20ad",
+            "actions": [
+              {
+                "uuid": "c0161c5a-b1ec-4000-89f0-4fc2fe511837",
+                "type": "send_msg",
+                "text": "Sorry tip 9 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "2c44816d-2f8b-462a-808a-2d28d9a52645",
+                "destination_uuid": "ea77aa1a-39ac-4384-8cd5-7860de0b4c90"
+              }
+            ]
+          },
+          {
+            "uuid": "bb79ccab-9f5d-4913-8df1-29879adba27c",
+            "actions": [
+              {
+                "uuid": "ceb94ca1-31aa-4de9-8759-e69f836cf3d3",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "1d99f518-a013-4f91-8fee-ad37866ff164",
+                "destination_uuid": "61b58974-c26c-4c83-8835-b88d620681ac"
+              }
+            ]
+          },
+          {
+            "uuid": "ea77aa1a-39ac-4384-8cd5-7860de0b4c90",
+            "actions": [
+              {
+                "uuid": "724a7003-334d-42e6-80c9-6df5fbfa3a35",
+                "type": "send_msg",
+                "text": "Question 10 of 12: how useful was tip 10? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "8a4c9041-c0ef-410d-8279-d271fba10785",
+                "destination_uuid": "4562b719-da5f-405b-814b-02e99fe5b590"
+              }
+            ]
+          },
+          {
+            "uuid": "4562b719-da5f-405b-814b-02e99fe5b590",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "94ed2793-5910-4488-86a9-7eaa1b0f00af",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "c04b150d-624e-4993-874b-01241ee7cf42"
+                },
+                {
+                  "uuid": "4d976013-1b31-4960-8637-b11be9054806",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "8fef42dc-ee5c-4f6c-8d00-f915e618774a"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "c04b150d-624e-4993-874b-01241ee7cf42",
+                  "name": "Low",
+                  "exit_uuid": "72478489-22e4-4bc8-8a8a-aad01b9a680e"
+                },
+                {
+                  "uuid": "8fef42dc-ee5c-4f6c-8d00-f915e618774a",
+                  "name": "High",
+                  "exit_uuid": "871620d4-c205-411a-81a2-a5632b8cc4ce"
+                },
+                {
+                  "uuid": "20a8bc57-2154-4884-8657-47e3ec14850e",
+                  "name": "Other",
+                  "exit_uuid": "062ebc10-f1ed-488c-8a0b-7f4f9757c370"
+                },
+                {
+                  "uuid": "cf79baa7-1188-4301-8f6b-9c554ecd25ab",
+                  "name": "No Response",
+                  "exit_uuid": "f489109e-e687-4c00-8b4e-f993683edecb"
+                }
+              ],
+              "default_category_uuid": "20a8bc57-2154-4884-8657-47e3ec14850e",
+              "result_name": "q10",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "cf79baa7-1188-4301-8f6b-9c554ecd25ab"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "72478489-22e4-4bc8-8a8a-aad01b9a680e",
+                "destination_uuid": "0523e279-9f5a-4158-86b5-55de80641300"
+              },
+              {
+                "uuid": "871620d4-c205-411a-81a2-a5632b8cc4ce",
+                "destination_uuid": "ead6f59b-67db-4790-8cf2-98603020ff29"
+              },
+              {
+                "uuid": "062ebc10-f1ed-488c-8a0b-7f4f9757c370",
+                "destination_uuid": "98c39947-ac4f-4f61-83ea-a9cdd70ce599"
+              },
+              {
+                "uuid": "f489109e-e687-4c00-8b4e-f993683edecb",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "0523e279-9f5a-4158-86b5-55de80641300",
+            "actions": [
+              {
+                "uuid": "79df9d25-011e-473c-824f-455ceba10d80",
+                "type": "send_msg",
+                "text": "Sorry tip 10 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "e740a6c9-3c5a-4a6b-89b6-02b60040471d",
+                "destination_uuid": "ead6f59b-67db-4790-8cf2-98603020ff29"
+              }
+            ]
+          },
+          {
+            "uuid": "98c39947-ac4f-4f61-83ea-a9cdd70ce599",
+            "actions": [
+              {
+                "uuid": "d0116010-c919-47ec-8444-d7fcbf4473ba",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "e1a5b46a-3fbe-4eac-84a4-ce93b377fce7",
+                "destination_uuid": "4562b719-da5f-405b-814b-02e99fe5b590"
+              }
+            ]
+          },
+          {
+            "uuid": "ead6f59b-67db-4790-8cf2-98603020ff29",
+            "actions": [
+              {
+                "uuid": "7a625378-e425-41cc-8e13-ce2c0bc5d7ca",
+                "type": "send_msg",
+                "text": "Question 11 of 12: how useful was tip 11? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "18957f59-de1b-40ac-86ed-6ad960ea5264",
+                "destination_uuid": "54f398ba-83fd-4d69-8a94-6bb9b24a6de8"
+              }
+            ]
+          },
+          {
+            "uuid": "54f398ba-83fd-4d69-8a94-6bb9b24a6de8",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "b28c5eaf-78c7-4a97-8341-ee12aaa358b4",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "1caa5509-e0fb-4939-8f63-8656ce259e89"
+                },
+                {
+                  "uuid": "7b579d20-5d62-4c78-85d8-8911eb130cd3",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "a938fd25-ee8e-4942-8bcc-d4929e463370"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "1caa5509-e0fb-4939-8f63-8656ce259e89",
+                  "name": "Low",
+                  "exit_uuid": "132e9792-32da-44d1-8d19-3b2b9202c47f"
+                },
+                {
+                  "uuid": "a938fd25-ee8e-4942-8bcc-d4929e463370",
+                  "name": "High",
+                  "exit_uuid": "acfb785d-1495-4f1d-8fe3-9e62bde97159"
+                },
+                {
+                  "uuid": "b7bed573-999a-4992-803e-cc2d58996f98",
+                  "name": "Other",
+                  "exit_uuid": "3828f9f3-685c-491f-85ff-84b52534cbaa"
+                },
+                {
+                  "uuid": "5f2ba697-7556-4dc7-8ce1-1bff7e85ed6e",
+                  "name": "No Response",
+                  "exit_uuid": "62f65104-04e8-4c26-8e6f-4650716e9691"
+                }
+              ],
+              "default_category_uuid": "b7bed573-999a-4992-803e-cc2d58996f98",
+              "result_name": "q11",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "5f2ba697-7556-4dc7-8ce1-1bff7e85ed6e"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "132e9792-32da-44d1-8d19-3b2b9202c47f",
+                "destination_uuid": "29ea7a3e-3711-4c11-804d-18b23a1ed0f0"
+              },
+              {
+                "uuid": "acfb785d-1495-4f1d-8fe3-9e62bde97159",
+                "destination_uuid": "235a0b41-4c0b-4bd8-81d5-a4042765dcac"
+              },
+              {
+                "uuid": "3828f9f3-685c-491f-85ff-84b52534cbaa",
+                "destination_uuid": "2822b57d-4fde-4635-8f4a-a92548449b2b"
+              },
+              {
+                "uuid": "62f65104-04e8-4c26-8e6f-4650716e9691",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "29ea7a3e-3711-4c11-804d-18b23a1ed0f0",
+            "actions": [
+              {
+                "uuid": "dc3df1de-8ff3-4b4f-84d6-c5f14bb12c08",
+                "type": "send_msg",
+                "text": "Sorry tip 11 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "06f8129c-a79b-4b9a-838f-e31d22edc6d3",
+                "destination_uuid": "235a0b41-4c0b-4bd8-81d5-a4042765dcac"
+              }
+            ]
+          },
+          {
+            "uuid": "2822b57d-4fde-4635-8f4a-a92548449b2b",
+            "actions": [
+              {
+                "uuid": "99823b02-a12d-4080-83d7-cf703d2cc1cc",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "5adac720-a4e7-4a2e-8ed2-41ab50f770cc",
+                "destination_uuid": "54f398ba-83fd-4d69-8a94-6bb9b24a6de8"
+              }
+            ]
+          },
+          {
+            "uuid": "235a0b41-4c0b-4bd8-81d5-a4042765dcac",
+            "actions": [
+              {
+                "uuid": "d51ae182-fb92-4b9d-8fbb-884b2640274e",
+                "type": "send_msg",
+                "text": "Question 12 of 12: how useful was tip 12? Reply 1 (not useful) to 5 (very useful).",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "d43b65db-dbf3-406a-8ccc-80b0d283157f",
+                "destination_uuid": "f9ac5325-6460-45ba-8b47-8b06eaccd877"
+              }
+            ]
+          },
+          {
+            "uuid": "f9ac5325-6460-45ba-8b47-8b06eaccd877",
+            "actions": [],
+            "router": {
+              "type": "switch",
+              "operand": "@input.text",
+              "cases": [
+                {
+                  "uuid": "d2296e63-a9c0-472a-8fb7-314896054a09",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "1",
+                    "3"
+                  ],
+                  "category_uuid": "415134e8-e81c-483a-8b1f-5ae00201026c"
+                },
+                {
+                  "uuid": "6c70102f-c867-4852-88a5-1f2f51364e6b",
+                  "type": "has_number_between",
+                  "arguments": [
+                    "4",
+                    "5"
+                  ],
+                  "category_uuid": "6a7c881d-fe81-4ac5-859f-78aeb2af8fc8"
+                }
+              ],
+              "categories": [
+                {
+                  "uuid": "415134e8-e81c-483a-8b1f-5ae00201026c",
+                  "name": "Low",
+                  "exit_uuid": "2c98e3e4-413c-49be-89b7-e31c902d1eb4"
+                },
+                {
+                  "uuid": "6a7c881d-fe81-4ac5-859f-78aeb2af8fc8",
+                  "name": "High",
+                  "exit_uuid": "131c6a36-e827-4b1c-8223-9288afd6e43e"
+                },
+                {
+                  "uuid": "c52cb79d-73d9-4617-8ff2-d76e49e87ffa",
+                  "name": "Other",
+                  "exit_uuid": "9b5228a9-7266-4a47-8d60-a4faa8dad166"
+                },
+                {
+                  "uuid": "3a46d676-a9aa-4905-8f61-1ba0d37e3ca1",
+                  "name": "No Response",
+                  "exit_uuid": "007638a5-7ebf-4d79-8ebd-acaf178c14d0"
+                }
+              ],
+              "default_category_uuid": "c52cb79d-73d9-4617-8ff2-d76e49e87ffa",
+              "result_name": "q12",
+              "wait": {
+                "type": "msg",
+                "timeout": {
+                  "seconds": 86400,
+                  "category_uuid": "3a46d676-a9aa-4905-8f61-1ba0d37e3ca1"
+                }
+              }
+            },
+            "exits": [
+              {
+                "uuid": "2c98e3e4-413c-49be-89b7-e31c902d1eb4",
+                "destination_uuid": "432bb444-a21c-4673-809b-4737c1c6f6e5"
+              },
+              {
+                "uuid": "131c6a36-e827-4b1c-8223-9288afd6e43e",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              },
+              {
+                "uuid": "9b5228a9-7266-4a47-8d60-a4faa8dad166",
+                "destination_uuid": "a0ef3618-db07-46ec-825a-766c737875df"
+              },
+              {
+                "uuid": "007638a5-7ebf-4d79-8ebd-acaf178c14d0",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "432bb444-a21c-4673-809b-4737c1c6f6e5",
+            "actions": [
+              {
+                "uuid": "cea42e31-5833-45fc-8491-1e17370eac94",
+                "type": "send_msg",
+                "text": "Sorry tip 12 did not help. We will pass this on.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "f798093c-7287-4582-86ff-1b9d3587e818",
+                "destination_uuid": "ee483239-7a73-45df-8b72-4fb587cb9110"
+              }
+            ]
+          },
+          {
+            "uuid": "a0ef3618-db07-46ec-825a-766c737875df",
+            "actions": [
+              {
+                "uuid": "a09d388d-791f-4b07-8449-370563923379",
+                "type": "send_msg",
+                "text": "Please reply with a number from 1 to 5.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "48cf1dd0-44c5-4c7e-8a83-ae4ec778e0ad",
+                "destination_uuid": "f9ac5325-6460-45ba-8b47-8b06eaccd877"
+              }
+            ]
+          },
+          {
+            "uuid": "ee483239-7a73-45df-8b72-4fb587cb9110",
+            "actions": [
+              {
+                "uuid": "9000d5c3-845e-4979-8230-1299b9e510c9",
+                "type": "send_msg",
+                "text": "Thank you for your time. Your answers help us improve.",
+                "attachments": [],
+                "quick_replies": [],
+                "labels": []
+              }
+            ],
+            "exits": [
+              {
+                "uuid": "60df7cfe-1ea0-473c-8303-daa59b97e8ff",
+                "destination_uuid": null
+              }
+            ]
+          }
+        ],
+        "localization": {},
+        "_ui": {
+          "nodes": {
+            "3bcd6f3a-7ad8-45ba-82ec-374a270592da": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 26.67
+              }
+            },
+            "6376c23e-48a3-4de5-82d0-71f7f615ed10": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 146.67
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "2f5522d4-98e3-4d3a-8f9f-453a8c6de3d2": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 280
+              }
+            },
+            "ec5b5781-964b-43bf-8c57-91d04e0149b5": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 280
+              }
+            },
+            "0b2d0290-cd1d-4cc9-813f-7de66c55c4f7": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 400
+              }
+            },
+            "a074decc-0df6-42b9-8993-dc7a11677793": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 520
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "3dacdb49-c324-4859-8067-b281b22ddc14": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 653.33
+              }
+            },
+            "d30f793b-d326-46a0-81c0-bcfa14831a13": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 653.33
+              }
+            },
+            "d1f9fbbd-8029-4e1f-8445-ce290e1d6e6b": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 773.33
+              }
+            },
+            "c48f7668-53f1-43af-8306-6c8387d40829": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 893.33
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "b95ecd0c-be41-439e-8c9d-a368ea45071e": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 1026.67
+              }
+            },
+            "0ae4f2d2-e733-46df-8b30-6d626a2965e2": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 1026.67
+              }
+            },
+            "f760b9af-d477-4bac-8704-6351dcc34d49": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 1146.67
+              }
+            },
+            "e78589e8-1058-4d22-8e83-6743ffc19d23": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 1266.67
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "ee1410f1-d1f0-40db-8a07-99f694e1059e": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 1400
+              }
+            },
+            "261246b1-edb0-4a83-81c8-b632f60d5db2": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 1400
+              }
+            },
+            "d311d1be-783d-4237-8b02-c4c0a22251d0": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 1520
+              }
+            },
+            "b5b20a25-9df1-40d4-8923-c5497336e7ef": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 1640
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "56460c13-a970-40e7-84cd-d41a036358a7": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 1773.33
+              }
+            },
+            "140190b0-3c52-4b51-82a3-6e3420f278ea": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 1773.33
+              }
+            },
+            "bdbaf519-8678-4bd1-8e77-4e8b6db8fc9f": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 1893.33
+              }
+            },
+            "2c9aa7ac-ac0b-4995-8bb6-5aea1df8c87c": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 2013.33
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "7421d2b5-ba8b-48ab-816e-438d85717e8c": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 2146.67
+              }
+            },
+            "07572047-a6c6-4158-8493-be8cc3bffc53": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 2146.67
+              }
+            },
+            "e5619409-345f-4bfc-8d95-bdcacf3e5008": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 2266.67
+              }
+            },
+            "913e5d5b-db26-470e-867b-52df8221d39d": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 2386.67
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "9a0602d4-2bdf-4655-8a5c-bd6f5169822f": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 2520
+              }
+            },
+            "55dfbaa4-079c-4066-88a9-8f683c73d465": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 2520
+              }
+            },
+            "7f1e2299-2e57-40d4-805d-2f6645218857": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 2640
+              }
+            },
+            "e2287a45-dd71-4610-8809-b372570b49e8": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 2760
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "4c33cc20-f0ff-4e67-88e2-f161d260320a": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 2893.33
+              }
+            },
+            "bfb04bc2-0652-4d0c-80e4-0c91ad046d79": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 2893.33
+              }
+            },
+            "92627e24-d271-43e3-8c75-5e204b4d1ab8": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 3013.33
+              }
+            },
+            "61b58974-c26c-4c83-8835-b88d620681ac": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 3133.33
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "9a397ca4-25b2-4961-87ec-37be708b20ad": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 3266.67
+              }
+            },
+            "bb79ccab-9f5d-4913-8df1-29879adba27c": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 3266.67
+              }
+            },
+            "ea77aa1a-39ac-4384-8cd5-7860de0b4c90": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 3386.67
+              }
+            },
+            "4562b719-da5f-405b-814b-02e99fe5b590": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 3506.67
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "0523e279-9f5a-4158-86b5-55de80641300": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 3640
+              }
+            },
+            "98c39947-ac4f-4f61-83ea-a9cdd70ce599": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 3640
+              }
+            },
+            "ead6f59b-67db-4790-8cf2-98603020ff29": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 3760
+              }
+            },
+            "54f398ba-83fd-4d69-8a94-6bb9b24a6de8": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 3880
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "29ea7a3e-3711-4c11-804d-18b23a1ed0f0": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 4013.33
+              }
+            },
+            "2822b57d-4fde-4635-8f4a-a92548449b2b": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 4013.33
+              }
+            },
+            "235a0b41-4c0b-4bd8-81d5-a4042765dcac": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 4133.33
+              }
+            },
+            "f9ac5325-6460-45ba-8b47-8b06eaccd877": {
+              "type": "wait_for_response",
+              "position": {
+                "left": 220.69,
+                "top": 4253.33
+              },
+              "config": {
+                "cases": {}
+              }
+            },
+            "432bb444-a21c-4673-809b-4737c1c6f6e5": {
+              "type": "execute_actions",
+              "position": {
+                "left": 27.59,
+                "top": 4386.67
+              }
+            },
+            "a0ef3618-db07-46ec-825a-766c737875df": {
+              "type": "execute_actions",
+              "position": {
+                "left": 441.38,
+                "top": 4386.67
+              }
+            },
+            "ee483239-7a73-45df-8b72-4fb587cb9110": {
+              "type": "execute_actions",
+              "position": {
+                "left": 220.69,
+                "top": 4506.67
+              }
+            }
+          },
+          "stickies": {},
+          "editor": {
+            "v": 1,
+            "description": "",
+            "channel": "WhatsApp",
+            "settings": {
+              "active": true,
+              "pinned": false,
+              "ignoreKeywords": false,
+              "background": false,
+              "skipValidation": false
+            },
+            "steps": {
+              "3bcd6f3a-7ad8-45ba-82ec-374a270592da": {
+                "id": "7808",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 1 of 12: how useful was tip 1? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "3bcd6f3a-7ad8-45ba-82ec-374a270592da",
+                  "action": "78847659-6446-4da0-8423-96b0c76dc4ea",
+                  "exits": {
+                    "Next": "c0931399-a3e1-4f40-8c2b-f9993791939f"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "0ba92bd7"
+              },
+              "6376c23e-48a3-4de5-82d0-71f7f615ed10": {
+                "id": "7778",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "c7e4",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "edbc",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q1",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "6376c23e-48a3-4de5-82d0-71f7f615ed10",
+                  "action": "3e8d7bb5-bb0b-4804-8715-9b3994d93a85",
+                  "exits": {
+                    "Low": "92d22256-3e76-4dee-830d-855c8edd1e37",
+                    "High": "e335e95b-5bb5-43e3-8558-428c9fa0e47e",
+                    "Other": "92231263-9101-4e97-835a-14a24fc8e59d",
+                    "No Response": "b944558b-bec4-4d0a-895a-ca8e20ffc607"
+                  },
+                  "categories": {
+                    "Low": "87175dd2-beca-4b35-8ff6-4be9a8d82ad7",
+                    "High": "d62bd5ac-4e28-4d55-894c-8e91dcb0f12e",
+                    "Other": "19e7624b-14a2-494d-8d34-3a757b438e01",
+                    "No Response": "2dfc4a14-5990-4043-8692-b4addd3fc148"
+                  },
+                  "cases": {
+                    "c7e4": "c1769ddc-fdf5-4b13-871c-872d2db6ee8a",
+                    "edbc": "1c920622-72db-46ab-87f0-f222f9fbb55d"
+                  }
+                },
+                "cases": {
+                  "c1769ddc-fdf5-4b13-871c-872d2db6ee8a": "c7e4",
+                  "1c920622-72db-46ab-87f0-f222f9fbb55d": "edbc"
+                },
+                "hash": "fea98523"
+              },
+              "2f5522d4-98e3-4d3a-8f9f-453a8c6de3d2": {
+                "id": "da10",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 1 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "2f5522d4-98e3-4d3a-8f9f-453a8c6de3d2",
+                  "action": "0a5f02f3-0aa4-4855-86d9-a6f6dbe12150",
+                  "exits": {
+                    "Next": "18714eed-381d-446d-8c91-c208571eed29"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "c176562d"
+              },
+              "ec5b5781-964b-43bf-8c57-91d04e0149b5": {
+                "id": "ae08",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "ec5b5781-964b-43bf-8c57-91d04e0149b5",
+                  "action": "bdcf6308-0375-4087-8f99-a01f837061a0",
+                  "exits": {
+                    "Next": "528b7f0b-332a-4e5e-8fa8-86b1e13c73da"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "f5538ab1"
+              },
+              "0b2d0290-cd1d-4cc9-813f-7de66c55c4f7": {
+                "id": "6cad",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 2 of 12: how useful was tip 2? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "0b2d0290-cd1d-4cc9-813f-7de66c55c4f7",
+                  "action": "4fb7f300-333f-4fdf-8249-8efc19f02d4e",
+                  "exits": {
+                    "Next": "9e6edfe3-bd1e-4399-8c2a-27a026733244"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "eda6d113"
+              },
+              "a074decc-0df6-42b9-8993-dc7a11677793": {
+                "id": "9cac",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "96f5",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "b3a1",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q2",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "a074decc-0df6-42b9-8993-dc7a11677793",
+                  "action": "f6529017-44cf-4def-8890-25b3b496ad28",
+                  "exits": {
+                    "Low": "a25c1b56-c2e9-4a1e-8640-71d3c61e91a2",
+                    "High": "e11effc0-c7b7-4ea8-8841-830e2567f003",
+                    "Other": "ce4d2bd2-fb98-4dad-8f71-42ac5e18ff24",
+                    "No Response": "661f97a8-1f56-4f07-8b6b-e23f2114ff22"
+                  },
+                  "categories": {
+                    "Low": "fafaed07-53f3-43e3-8a69-5fa062068456",
+                    "High": "5db636c7-0369-4e33-8e01-0a706b0a3cbd",
+                    "Other": "64c6679b-1e08-4a76-835a-4e7f5d78df5a",
+                    "No Response": "bf41fb04-ce8d-4e33-8f28-b0444734043d"
+                  },
+                  "cases": {
+                    "96f5": "485adafe-833c-451d-8213-ded93575e4a5",
+                    "b3a1": "2f03b27c-902f-4f59-8891-bdd40d3a7e6e"
+                  }
+                },
+                "cases": {
+                  "485adafe-833c-451d-8213-ded93575e4a5": "96f5",
+                  "2f03b27c-902f-4f59-8891-bdd40d3a7e6e": "b3a1"
+                },
+                "hash": "a939857f"
+              },
+              "3dacdb49-c324-4859-8067-b281b22ddc14": {
+                "id": "cbca",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 2 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "3dacdb49-c324-4859-8067-b281b22ddc14",
+                  "action": "a2aa1388-b4ca-4038-80e5-50371ed300d4",
+                  "exits": {
+                    "Next": "f4274500-af3a-4597-8299-e34bb048b779"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "90f63d0e"
+              },
+              "d30f793b-d326-46a0-81c0-bcfa14831a13": {
+                "id": "64b9",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "d30f793b-d326-46a0-81c0-bcfa14831a13",
+                  "action": "e8981418-4f16-4744-8ccd-a3961e3746f8",
+                  "exits": {
+                    "Next": "e6b23737-1c91-4aec-8d94-14d94fd78d82"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "3509093c"
+              },
+              "d1f9fbbd-8029-4e1f-8445-ce290e1d6e6b": {
+                "id": "f89b",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 3 of 12: how useful was tip 3? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "d1f9fbbd-8029-4e1f-8445-ce290e1d6e6b",
+                  "action": "9c17a4aa-6444-446c-818d-eb21ac73aa08",
+                  "exits": {
+                    "Next": "36e6f868-bcd7-4d29-882b-523eeb67ac0f"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "1433568e"
+              },
+              "c48f7668-53f1-43af-8306-6c8387d40829": {
+                "id": "50d5",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "c406",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "1134",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q3",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "c48f7668-53f1-43af-8306-6c8387d40829",
+                  "action": "90b79d08-fd95-4225-80e1-141f0b4ea4e6",
+                  "exits": {
+                    "Low": "25b3bbd9-e5b3-4ba8-8c0e-2cf1c639b106",
+                    "High": "da73b9e7-15b4-43af-886f-79701833f617",
+                    "Other": "92e3d84c-b165-4407-8d8f-0501b0eda01b",
+                    "No Response": "5ca8e61f-8185-48a6-8d50-c02d2c2c4678"
+                  },
+                  "categories": {
+                    "Low": "b181acd4-d227-431c-83f8-e81ec9c0b74b",
+                    "High": "449c57f4-210a-48ec-87b2-3079a015f298",
+                    "Other": "77a5d236-8a21-49ad-81bc-31bf2d514c65",
+                    "No Response": "4686773b-c602-4d35-8f22-d12b81c99221"
+                  },
+                  "cases": {
+                    "1134": "ba089494-cc69-42e4-8ae7-f68ee4b6bcca",
+                    "c406": "96cf7e7a-1b4b-424d-86bb-4a339ead3adf"
+                  }
+                },
+                "cases": {
+                  "96cf7e7a-1b4b-424d-86bb-4a339ead3adf": "c406",
+                  "ba089494-cc69-42e4-8ae7-f68ee4b6bcca": "1134"
+                },
+                "hash": "f513876e"
+              },
+              "b95ecd0c-be41-439e-8c9d-a368ea45071e": {
+                "id": "4022",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 3 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "b95ecd0c-be41-439e-8c9d-a368ea45071e",
+                  "action": "7487649f-5970-44d2-803f-78d3877d74ff",
+                  "exits": {
+                    "Next": "68e71c5d-570e-473b-8218-6d8f3353a4ee"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "6e107e52"
+              },
+              "0ae4f2d2-e733-46df-8b30-6d626a2965e2": {
+                "id": "20ad",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "0ae4f2d2-e733-46df-8b30-6d626a2965e2",
+                  "action": "55685d95-2941-40ed-87b9-90e4da746fa5",
+                  "exits": {
+                    "Next": "249c4d1d-5b64-44ae-8793-100325b75f1d"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "2a35a00c"
+              },
+              "f760b9af-d477-4bac-8704-6351dcc34d49": {
+                "id": "fcaf",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 4 of 12: how useful was tip 4? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "f760b9af-d477-4bac-8704-6351dcc34d49",
+                  "action": "2d6d3d54-2ce0-45b1-848b-1ef910916e40",
+                  "exits": {
+                    "Next": "1c6e4185-f0aa-4f35-8c7e-ca024e14e2a9"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "89d71332"
+              },
+              "e78589e8-1058-4d22-8e83-6743ffc19d23": {
+                "id": "e117",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "f100",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "e65e",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q4",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "e78589e8-1058-4d22-8e83-6743ffc19d23",
+                  "action": "3208b8e1-e4c7-4c8d-89f4-6582f57a3501",
+                  "exits": {
+                    "Low": "8d947e35-7e21-404f-8c34-282cd152c81d",
+                    "High": "32c97987-ff8c-49c3-8541-1d133c854bfc",
+                    "Other": "837f7a32-1da7-40ac-8be2-b91b8aa61306",
+                    "No Response": "dc023726-fe5c-44bd-8ad5-610d1254b5e9"
+                  },
+                  "categories": {
+                    "Low": "6910efb8-2d94-4310-800d-be43b9ffd62d",
+                    "High": "8239b98a-cd8b-49e4-87d0-5d61d95b0ac2",
+                    "Other": "cc1a31ac-18ef-4a6f-87d7-ab1c55fff545",
+                    "No Response": "65ec7788-7fcb-4575-8b86-81745880e476"
+                  },
+                  "cases": {
+                    "f100": "6c47d81f-9efd-44ea-8e10-7e2949f08cda",
+                    "e65e": "a0569173-7e44-458f-8fbf-c4b19bac930a"
+                  }
+                },
+                "cases": {
+                  "6c47d81f-9efd-44ea-8e10-7e2949f08cda": "f100",
+                  "a0569173-7e44-458f-8fbf-c4b19bac930a": "e65e"
+                },
+                "hash": "0e65f67e"
+              },
+              "ee1410f1-d1f0-40db-8a07-99f694e1059e": {
+                "id": "cefb",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 4 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "ee1410f1-d1f0-40db-8a07-99f694e1059e",
+                  "action": "68f5aab5-1303-42c4-83d7-b5ad87ab3319",
+                  "exits": {
+                    "Next": "d67c43e6-b0bc-4ce5-8ea3-e62ab2d083f2"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "ee9dbc32"
+              },
+              "261246b1-edb0-4a83-81c8-b632f60d5db2": {
+                "id": "d6f7",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "261246b1-edb0-4a83-81c8-b632f60d5db2",
+                  "action": "6b7c5fa4-7d82-4550-825e-b7dc861f0120",
+                  "exits": {
+                    "Next": "e4efa2bc-272a-48e3-8ae6-06aa27ddc751"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "2dfbffd3"
+              },
+              "d311d1be-783d-4237-8b02-c4c0a22251d0": {
+                "id": "7d16",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 5 of 12: how useful was tip 5? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "d311d1be-783d-4237-8b02-c4c0a22251d0",
+                  "action": "0faa9b53-b622-4a1e-8de7-f4b4b00e0e0d",
+                  "exits": {
+                    "Next": "57fbd787-57ba-400d-8c18-884725a1cee9"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "90d3e336"
+              },
+              "b5b20a25-9df1-40d4-8923-c5497336e7ef": {
+                "id": "8807",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "c5f4",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "f8f2",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q5",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "b5b20a25-9df1-40d4-8923-c5497336e7ef",
+                  "action": "818438ea-7452-49b4-81aa-a94b93b1ae60",
+                  "exits": {
+                    "Low": "33a31e73-ffc8-4cd4-830c-1707e78a7156",
+                    "High": "b6ac633b-73d7-4e62-875f-d513588d1b32",
+                    "Other": "08f84fd8-c71b-45a9-84c4-83af1dd91a9c",
+                    "No Response": "9c9455da-5c08-448d-8e3c-a4ab4de65fd4"
+                  },
+                  "categories": {
+                    "Low": "5f720bd6-82d9-4ea4-8495-1daebaed9a76",
+                    "High": "982de588-bfb3-4b8f-89e5-d17b33f37862",
+                    "Other": "55b230f0-e892-4b9d-8a9b-60e20f09918d",
+                    "No Response": "7715a247-4007-4455-8744-d1897984da28"
+                  },
+                  "cases": {
+                    "c5f4": "d90ccba3-0c0f-4151-82eb-e4891567694f",
+                    "f8f2": "ef3991ad-1064-4e70-8b09-1f5ba5741af9"
+                  }
+                },
+                "cases": {
+                  "d90ccba3-0c0f-4151-82eb-e4891567694f": "c5f4",
+                  "ef3991ad-1064-4e70-8b09-1f5ba5741af9": "f8f2"
+                },
+                "hash": "e0f8c5fc"
+              },
+              "56460c13-a970-40e7-84cd-d41a036358a7": {
+                "id": "c6f0",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 5 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "56460c13-a970-40e7-84cd-d41a036358a7",
+                  "action": "b836a574-3aa4-4ef8-8e57-7b086a8a225c",
+                  "exits": {
+                    "Next": "05097dc2-09fe-4d5f-851b-6345c9fe5e9a"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "0cc4fc2e"
+              },
+              "140190b0-3c52-4b51-82a3-6e3420f278ea": {
+                "id": "123a",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "140190b0-3c52-4b51-82a3-6e3420f278ea",
+                  "action": "3f039471-1bf1-49d8-8499-622b141f6b3a",
+                  "exits": {
+                    "Next": "feef1d90-b63f-418f-841d-f761f9c4b08b"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "ff2b1781"
+              },
+              "bdbaf519-8678-4bd1-8e77-4e8b6db8fc9f": {
+                "id": "03e7",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 6 of 12: how useful was tip 6? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "bdbaf519-8678-4bd1-8e77-4e8b6db8fc9f",
+                  "action": "a13d2149-4537-42cd-8fd7-1fa1c2f49bc4",
+                  "exits": {
+                    "Next": "e8f4b140-a716-4546-8266-04d753f26642"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "459e9b6d"
+              },
+              "2c9aa7ac-ac0b-4995-8bb6-5aea1df8c87c": {
+                "id": "6c0b",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "43c7",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "8fc3",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q6",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "2c9aa7ac-ac0b-4995-8bb6-5aea1df8c87c",
+                  "action": "b73c3656-8a3d-4a21-8193-d64b3ca85786",
+                  "exits": {
+                    "Low": "2087400c-2b11-4f7d-892c-f4b11d4ff3fe",
+                    "High": "4b047cdf-0086-44a3-863f-9e66c3e856a3",
+                    "Other": "47274b3a-701b-40ce-81d4-cd31a35885ca",
+                    "No Response": "94d75dc9-74f7-484f-8a04-8ff07756d102"
+                  },
+                  "categories": {
+                    "Low": "894462fb-bb2a-4c22-8d6b-81af2ec3a63d",
+                    "High": "a12bad91-c4f1-4b15-8271-52984b280b71",
+                    "Other": "50eebdee-9b69-4c44-8aa0-85c5d195b2fe",
+                    "No Response": "fb24263d-2b62-4ec6-8627-de9505503a8b"
+                  },
+                  "cases": {
+                    "43c7": "b16e7229-fd5c-45f6-8ecd-2d5566f90f66",
+                    "8fc3": "88259e80-3bcd-4b60-814f-9356e85733d5"
+                  }
+                },
+                "cases": {
+                  "b16e7229-fd5c-45f6-8ecd-2d5566f90f66": "43c7",
+                  "88259e80-3bcd-4b60-814f-9356e85733d5": "8fc3"
+                },
+                "hash": "6ee4d4fd"
+              },
+              "7421d2b5-ba8b-48ab-816e-438d85717e8c": {
+                "id": "9d3b",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 6 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "7421d2b5-ba8b-48ab-816e-438d85717e8c",
+                  "action": "fa3172b1-16c9-46d8-8d0f-00ef64bda17f",
+                  "exits": {
+                    "Next": "452521ec-9e73-4070-823d-c29b11db547e"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "f2ec1cba"
+              },
+              "07572047-a6c6-4158-8493-be8cc3bffc53": {
+                "id": "5f9c",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "07572047-a6c6-4158-8493-be8cc3bffc53",
+                  "action": "a353dc32-7dc7-4729-82ec-c16880cb228a",
+                  "exits": {
+                    "Next": "482c29c3-21a9-4c8d-8eb3-34bcbb8fd017"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "b70f73c7"
+              },
+              "e5619409-345f-4bfc-8d95-bdcacf3e5008": {
+                "id": "7f77",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 7 of 12: how useful was tip 7? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "e5619409-345f-4bfc-8d95-bdcacf3e5008",
+                  "action": "9a47416c-ecee-412b-87ad-d8ef27a9dbe3",
+                  "exits": {
+                    "Next": "e81026cd-e399-4e1c-8f60-e3dc5960b8ad"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "05bfbdd9"
+              },
+              "913e5d5b-db26-470e-867b-52df8221d39d": {
+                "id": "803c",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "f0fa",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "6656",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q7",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "913e5d5b-db26-470e-867b-52df8221d39d",
+                  "action": "9a234321-c26a-4c0b-885c-9d3f90bed6db",
+                  "exits": {
+                    "Low": "9fb1fbc2-c6b9-4d75-89f0-d4cfc2977864",
+                    "High": "310ed877-7a06-4134-8e90-f3240add334c",
+                    "Other": "ce0e413d-49d5-442d-8984-ac75806f91d9",
+                    "No Response": "168a0555-94f0-4f52-8902-72f397f0e7c9"
+                  },
+                  "categories": {
+                    "Low": "ce976946-067a-4a05-8bb7-2ea1e18a06a5",
+                    "High": "3f878ac3-202e-46b7-8810-226d4501a089",
+                    "Other": "c0820489-cd00-436f-8ea0-32e12dcd0096",
+                    "No Response": "8be17003-8362-4583-8611-c9f1074cc53b"
+                  },
+                  "cases": {
+                    "6656": "023c5137-87c2-49ec-897a-92067975cc5c",
+                    "f0fa": "1577caa1-19a1-442a-8db3-993be815e8ce"
+                  }
+                },
+                "cases": {
+                  "1577caa1-19a1-442a-8db3-993be815e8ce": "f0fa",
+                  "023c5137-87c2-49ec-897a-92067975cc5c": "6656"
+                },
+                "hash": "9c34357c"
+              },
+              "9a0602d4-2bdf-4655-8a5c-bd6f5169822f": {
+                "id": "ddd7",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 7 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "9a0602d4-2bdf-4655-8a5c-bd6f5169822f",
+                  "action": "451c3297-c3fe-4afa-8ff0-22197b47de03",
+                  "exits": {
+                    "Next": "ea48b5d4-b2ae-4ccf-8cf4-72b36456b5ca"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "103ee931"
+              },
+              "55dfbaa4-079c-4066-88a9-8f683c73d465": {
+                "id": "e4fd",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "55dfbaa4-079c-4066-88a9-8f683c73d465",
+                  "action": "dfef092b-0ebc-400c-8769-bc39d91c59ca",
+                  "exits": {
+                    "Next": "6300c2a3-1e90-4f3e-8364-9726e0c1ac5e"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "ed7ed203"
+              },
+              "7f1e2299-2e57-40d4-805d-2f6645218857": {
+                "id": "466e",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 8 of 12: how useful was tip 8? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "7f1e2299-2e57-40d4-805d-2f6645218857",
+                  "action": "a3fe1a60-2754-41ed-8d3f-cc2e7138700d",
+                  "exits": {
+                    "Next": "1393f6ed-aa22-4222-8dfe-06a70c4da638"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "0fd66569"
+              },
+              "e2287a45-dd71-4610-8809-b372570b49e8": {
+                "id": "0f0e",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "da43",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "b8ab",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q8",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "e2287a45-dd71-4610-8809-b372570b49e8",
+                  "action": "1b530364-b2a9-4421-84eb-23467af10639",
+                  "exits": {
+                    "Low": "07517164-e7cf-4928-8b6c-6eed1a5b60bc",
+                    "High": "ae0bc32c-d7b1-42b5-8b2f-8efecf73fb42",
+                    "Other": "bc9e750a-b505-4eee-8a04-b5691736c099",
+                    "No Response": "8a3cdec7-c8d3-40f8-8530-59ea17122c22"
+                  },
+                  "categories": {
+                    "Low": "e85783a0-73fd-42e5-8f71-e23d8c679f1e",
+                    "High": "000faa2a-6831-4f72-87c2-0f85ae53d623",
+                    "Other": "f3e1fdc5-42ea-49cf-8726-f07ce82b82de",
+                    "No Response": "8eb94e3f-aa30-421c-816e-2cff8e24ba17"
+                  },
+                  "cases": {
+                    "da43": "342ae34e-b913-4fec-895d-ffc9df9545f3",
+                    "b8ab": "fdd6dbab-e8b0-4f15-813c-f398e36738d4"
+                  }
+                },
+                "cases": {
+                  "342ae34e-b913-4fec-895d-ffc9df9545f3": "da43",
+                  "fdd6dbab-e8b0-4f15-813c-f398e36738d4": "b8ab"
+                },
+                "hash": "8d6956c7"
+              },
+              "4c33cc20-f0ff-4e67-88e2-f161d260320a": {
+                "id": "0778",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 8 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "4c33cc20-f0ff-4e67-88e2-f161d260320a",
+                  "action": "4a6aafe6-45da-4aa3-8547-37762e83ee2f",
+                  "exits": {
+                    "Next": "6b1c512b-37cd-45ae-8278-b3fbf25a9d55"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "fbca3fb3"
+              },
+              "bfb04bc2-0652-4d0c-80e4-0c91ad046d79": {
+                "id": "fc24",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "bfb04bc2-0652-4d0c-80e4-0c91ad046d79",
+                  "action": "55531982-ac94-4a18-8856-55f08c129696",
+                  "exits": {
+                    "Next": "294dc6d9-99da-4796-8825-f75e71a4c268"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "949a10d6"
+              },
+              "92627e24-d271-43e3-8c75-5e204b4d1ab8": {
+                "id": "deca",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 9 of 12: how useful was tip 9? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "92627e24-d271-43e3-8c75-5e204b4d1ab8",
+                  "action": "d117ff50-8ea7-4880-898c-586afb6ac346",
+                  "exits": {
+                    "Next": "05360850-be98-4e89-8171-4b018a940c17"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "d40116d9"
+              },
+              "61b58974-c26c-4c83-8835-b88d620681ac": {
+                "id": "1c01",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "50b4",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "a729",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q9",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "61b58974-c26c-4c83-8835-b88d620681ac",
+                  "action": "992608f3-8fa1-403f-8c89-93a8eb5c7afc",
+                  "exits": {
+                    "Low": "be83ad84-fe66-40c3-8a00-bb980ce11fea",
+                    "High": "c95375b3-602f-4906-8c70-572a673e47de",
+                    "Other": "d5dbea96-5ce1-4176-8b5f-c5eb8c78a979",
+                    "No Response": "52b5a36c-0ac2-471e-8751-b48b74a7792c"
+                  },
+                  "categories": {
+                    "Low": "bcad0522-ce86-43ab-8814-850083922727",
+                    "High": "e798c2c4-d4f4-4743-8809-4b8b56b8bc29",
+                    "Other": "9c6a2f70-429b-456e-8c42-0d54e1498a26",
+                    "No Response": "c5338c63-deea-4fcb-8a9b-5d0d5991e222"
+                  },
+                  "cases": {
+                    "50b4": "8e8d29b4-fdba-47bd-8492-7bd69270fbcc",
+                    "a729": "119477cd-2c55-4649-830e-54a10d05c686"
+                  }
+                },
+                "cases": {
+                  "8e8d29b4-fdba-47bd-8492-7bd69270fbcc": "50b4",
+                  "119477cd-2c55-4649-830e-54a10d05c686": "a729"
+                },
+                "hash": "f2239367"
+              },
+              "9a397ca4-25b2-4961-87ec-37be708b20ad": {
+                "id": "6954",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 9 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "9a397ca4-25b2-4961-87ec-37be708b20ad",
+                  "action": "c0161c5a-b1ec-4000-89f0-4fc2fe511837",
+                  "exits": {
+                    "Next": "2c44816d-2f8b-462a-808a-2d28d9a52645"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "a7a5acaf"
+              },
+              "bb79ccab-9f5d-4913-8df1-29879adba27c": {
+                "id": "8a7c",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "bb79ccab-9f5d-4913-8df1-29879adba27c",
+                  "action": "ceb94ca1-31aa-4de9-8759-e69f836cf3d3",
+                  "exits": {
+                    "Next": "1d99f518-a013-4f91-8fee-ad37866ff164"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "955cb1c7"
+              },
+              "ea77aa1a-39ac-4384-8cd5-7860de0b4c90": {
+                "id": "c211",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 10 of 12: how useful was tip 10? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "ea77aa1a-39ac-4384-8cd5-7860de0b4c90",
+                  "action": "724a7003-334d-42e6-80c9-6df5fbfa3a35",
+                  "exits": {
+                    "Next": "8a4c9041-c0ef-410d-8279-d271fba10785"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "e61b68ed"
+              },
+              "4562b719-da5f-405b-814b-02e99fe5b590": {
+                "id": "f8ec",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "6a9d",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "61a6",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q10",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "4562b719-da5f-405b-814b-02e99fe5b590",
+                  "action": "2261cbbf-5286-4c5d-8827-7890dbbf9219",
+                  "exits": {
+                    "Low": "72478489-22e4-4bc8-8a8a-aad01b9a680e",
+                    "High": "871620d4-c205-411a-81a2-a5632b8cc4ce",
+                    "Other": "062ebc10-f1ed-488c-8a0b-7f4f9757c370",
+                    "No Response": "f489109e-e687-4c00-8b4e-f993683edecb"
+                  },
+                  "categories": {
+                    "Low": "c04b150d-624e-4993-874b-01241ee7cf42",
+                    "High": "8fef42dc-ee5c-4f6c-8d00-f915e618774a",
+                    "Other": "20a8bc57-2154-4884-8657-47e3ec14850e",
+                    "No Response": "cf79baa7-1188-4301-8f6b-9c554ecd25ab"
+                  },
+                  "cases": {
+                    "6a9d": "94ed2793-5910-4488-86a9-7eaa1b0f00af",
+                    "61a6": "4d976013-1b31-4960-8637-b11be9054806"
+                  }
+                },
+                "cases": {
+                  "94ed2793-5910-4488-86a9-7eaa1b0f00af": "6a9d",
+                  "4d976013-1b31-4960-8637-b11be9054806": "61a6"
+                },
+                "hash": "a4ae974a"
+              },
+              "0523e279-9f5a-4158-86b5-55de80641300": {
+                "id": "2103",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 10 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "0523e279-9f5a-4158-86b5-55de80641300",
+                  "action": "79df9d25-011e-473c-824f-455ceba10d80",
+                  "exits": {
+                    "Next": "e740a6c9-3c5a-4a6b-89b6-02b60040471d"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "c3cb5c1d"
+              },
+              "98c39947-ac4f-4f61-83ea-a9cdd70ce599": {
+                "id": "9db2",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "98c39947-ac4f-4f61-83ea-a9cdd70ce599",
+                  "action": "d0116010-c919-47ec-8444-d7fcbf4473ba",
+                  "exits": {
+                    "Next": "e1a5b46a-3fbe-4eac-84a4-ce93b377fce7"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "f85a0d97"
+              },
+              "ead6f59b-67db-4790-8cf2-98603020ff29": {
+                "id": "c43f",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 11 of 12: how useful was tip 11? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "ead6f59b-67db-4790-8cf2-98603020ff29",
+                  "action": "7a625378-e425-41cc-8e13-ce2c0bc5d7ca",
+                  "exits": {
+                    "Next": "18957f59-de1b-40ac-86ed-6ad960ea5264"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "ce959711"
+              },
+              "54f398ba-83fd-4d69-8a94-6bb9b24a6de8": {
+                "id": "42f6",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "87cd",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "2dc4",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q11",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "54f398ba-83fd-4d69-8a94-6bb9b24a6de8",
+                  "action": "7b14576c-a945-4f8c-8614-4cb90200b319",
+                  "exits": {
+                    "Low": "132e9792-32da-44d1-8d19-3b2b9202c47f",
+                    "High": "acfb785d-1495-4f1d-8fe3-9e62bde97159",
+                    "Other": "3828f9f3-685c-491f-85ff-84b52534cbaa",
+                    "No Response": "62f65104-04e8-4c26-8e6f-4650716e9691"
+                  },
+                  "categories": {
+                    "Low": "1caa5509-e0fb-4939-8f63-8656ce259e89",
+                    "High": "a938fd25-ee8e-4942-8bcc-d4929e463370",
+                    "Other": "b7bed573-999a-4992-803e-cc2d58996f98",
+                    "No Response": "5f2ba697-7556-4dc7-8ce1-1bff7e85ed6e"
+                  },
+                  "cases": {
+                    "87cd": "b28c5eaf-78c7-4a97-8341-ee12aaa358b4",
+                    "2dc4": "7b579d20-5d62-4c78-85d8-8911eb130cd3"
+                  }
+                },
+                "cases": {
+                  "b28c5eaf-78c7-4a97-8341-ee12aaa358b4": "87cd",
+                  "7b579d20-5d62-4c78-85d8-8911eb130cd3": "2dc4"
+                },
+                "hash": "b5f126e0"
+              },
+              "29ea7a3e-3711-4c11-804d-18b23a1ed0f0": {
+                "id": "ae91",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 11 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "29ea7a3e-3711-4c11-804d-18b23a1ed0f0",
+                  "action": "dc3df1de-8ff3-4b4f-84d6-c5f14bb12c08",
+                  "exits": {
+                    "Next": "06f8129c-a79b-4b9a-838f-e31d22edc6d3"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "2df2717b"
+              },
+              "2822b57d-4fde-4635-8f4a-a92548449b2b": {
+                "id": "1e67",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "2822b57d-4fde-4635-8f4a-a92548449b2b",
+                  "action": "99823b02-a12d-4080-83d7-cf703d2cc1cc",
+                  "exits": {
+                    "Next": "5adac720-a4e7-4a2e-8ed2-41ab50f770cc"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "14c83119"
+              },
+              "235a0b41-4c0b-4bd8-81d5-a4042765dcac": {
+                "id": "cd76",
+                "type": "send_msg",
+                "config": {
+                  "text": "Question 12 of 12: how useful was tip 12? Reply 1 (not useful) to 5 (very useful).",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "235a0b41-4c0b-4bd8-81d5-a4042765dcac",
+                  "action": "d51ae182-fb92-4b9d-8fbb-884b2640274e",
+                  "exits": {
+                    "Next": "d43b65db-dbf3-406a-8ccc-80b0d283157f"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "a0074bb3"
+              },
+              "f9ac5325-6460-45ba-8b47-8b06eaccd877": {
+                "id": "eb2f",
+                "type": "wait_for_response",
+                "config": {
+                  "rules": [
+                    {
+                      "id": "5fdf",
+                      "op": "has_number_between",
+                      "value": "1",
+                      "category": "Low",
+                      "value2": "3"
+                    },
+                    {
+                      "id": "0dc2",
+                      "op": "has_number_between",
+                      "value": "4",
+                      "category": "High",
+                      "value2": "5"
+                    }
+                  ],
+                  "resultName": "q12",
+                  "saveToContact": false,
+                  "contactField": "",
+                  "timeoutOn": true,
+                  "timeout": "1 day"
+                },
+                "glific": {
+                  "node": "f9ac5325-6460-45ba-8b47-8b06eaccd877",
+                  "action": "c5cf502b-a061-47c4-8c17-934490f25cbb",
+                  "exits": {
+                    "Low": "2c98e3e4-413c-49be-89b7-e31c902d1eb4",
+                    "High": "131c6a36-e827-4b1c-8223-9288afd6e43e",
+                    "Other": "9b5228a9-7266-4a47-8d60-a4faa8dad166",
+                    "No Response": "007638a5-7ebf-4d79-8ebd-acaf178c14d0"
+                  },
+                  "categories": {
+                    "Low": "415134e8-e81c-483a-8b1f-5ae00201026c",
+                    "High": "6a7c881d-fe81-4ac5-859f-78aeb2af8fc8",
+                    "Other": "c52cb79d-73d9-4617-8ff2-d76e49e87ffa",
+                    "No Response": "3a46d676-a9aa-4905-8f61-1ba0d37e3ca1"
+                  },
+                  "cases": {
+                    "5fdf": "d2296e63-a9c0-472a-8fb7-314896054a09",
+                    "0dc2": "6c70102f-c867-4852-88a5-1f2f51364e6b"
+                  }
+                },
+                "cases": {
+                  "d2296e63-a9c0-472a-8fb7-314896054a09": "5fdf",
+                  "6c70102f-c867-4852-88a5-1f2f51364e6b": "0dc2"
+                },
+                "hash": "8e3b49d2"
+              },
+              "432bb444-a21c-4673-809b-4737c1c6f6e5": {
+                "id": "0f5a",
+                "type": "send_msg",
+                "config": {
+                  "text": "Sorry tip 12 did not help. We will pass this on.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "432bb444-a21c-4673-809b-4737c1c6f6e5",
+                  "action": "cea42e31-5833-45fc-8491-1e17370eac94",
+                  "exits": {
+                    "Next": "f798093c-7287-4582-86ff-1b9d3587e818"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "4f2a8f5c"
+              },
+              "a0ef3618-db07-46ec-825a-766c737875df": {
+                "id": "1c39",
+                "type": "send_msg",
+                "config": {
+                  "text": "Please reply with a number from 1 to 5.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "a0ef3618-db07-46ec-825a-766c737875df",
+                  "action": "a09d388d-791f-4b07-8449-370563923379",
+                  "exits": {
+                    "Next": "48cf1dd0-44c5-4c7e-8a83-ae4ec778e0ad"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "05e2baac"
+              },
+              "ee483239-7a73-45df-8b72-4fb587cb9110": {
+                "id": "9d0e",
+                "type": "send_msg",
+                "config": {
+                  "text": "Thank you for your time. Your answers help us improve.",
+                  "buttons": [],
+                  "buttonKind": "quick",
+                  "listTitle": "Choose",
+                  "header": "",
+                  "footer": "",
+                  "sections": [],
+                  "attachments": [],
+                  "useTemplate": false,
+                  "template": "",
+                  "templateVars": [],
+                  "useSaved": false,
+                  "interactive": "",
+                  "sheet": "",
+                  "sheetTab": "",
+                  "sheetRow": "",
+                  "sheetCols": [],
+                  "sheetShow": "quick",
+                  "sheetResult": "options",
+                  "locLabel": "Send location",
+                  "simple": true
+                },
+                "glific": {
+                  "node": "ee483239-7a73-45df-8b72-4fb587cb9110",
+                  "action": "9000d5c3-845e-4979-8230-1299b9e510c9",
+                  "exits": {
+                    "Next": "60df7cfe-1ea0-473c-8303-daa59b97e8ff"
+                  },
+                  "categories": {},
+                  "cases": {}
+                },
+                "cases": {},
+                "hash": "f58744c3"
+              }
+            }
+          }
+        }
+      },
+      "keywords": [
+        "survey"
+      ]
+    }
+  ]
+}

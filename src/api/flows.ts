@@ -1,8 +1,28 @@
-// Loading flows. Today this hands out the sample flows from src/fixtures.
-import { emptyFlow, bigFlow, sampleFlow } from '../fixtures/flows';
-import type { Flow } from '../common/FlowModel';
-import type { SampleFlowId } from './types';
+// Loading, saving and publishing flows, in Glific flow JSON.
+// Today: sample flow files from src/fixtures, and a save that is kept only until the page reloads.
+import { blankFlow } from '../common/FlowModel';
+import largeSurvey from '../fixtures/flows/large-survey.json';
+import registration from '../fixtures/flows/registration.json';
+import { toGlific } from '../services/GlificFlowJson';
+import { emptyAssets, type GlificFlowFile, type PublishResult, type SampleFlowId } from './types';
 
-export async function getSampleFlow(id: SampleFlowId): Promise<Flow> {
-  return id === 'registration' ? sampleFlow() : id === 'large-survey' ? bigFlow() : emptyFlow();
+const saved = new Map<string, GlificFlowFile>();
+
+/** One of the sample flows, as a Glific flow file. */
+export async function getFlow(id: SampleFlowId): Promise<GlificFlowFile> {
+  if (id === 'empty') return { flows: [{ definition: toGlific(blankFlow('Untitled flow', ''), emptyAssets()), keywords: [] }] };
+  return structuredClone(id === 'registration' ? registration : largeSurvey) as unknown as GlificFlowFile;
+}
+
+/** Save the flow being edited. Called a moment after every change. */
+export async function saveFlow(file: GlificFlowFile): Promise<{ uuid: string }> {
+  const uuid = file.flows[0].definition.uuid;
+  saved.set(uuid, file);
+  return { uuid };
+}
+
+/** Make the saved flow the live one. */
+export async function publishFlow(uuid: string): Promise<PublishResult> {
+  void uuid;
+  return { success: true, errors: [] };
 }

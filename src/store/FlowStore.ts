@@ -163,7 +163,7 @@ export const useStore = create<State>((set, get) => ({
     const map: Record<string, string> = Object.fromEntries(nodes.map((n) => [n.id, uid()]));
     const minX = Math.min(...nodes.map((n) => n.x));
     const minY = Math.min(...nodes.map((n) => n.y));
-    const copies = nodes.map((n) => ({ ...clone(n), id: map[n.id], x: n.x - minX + x, y: n.y - minY + y, ai: undefined, exits: n.exits.map((e) => ({ id: uid(), name: e.name, to: e.to && map[e.to] ? map[e.to] : null })) }));
+    const copies = nodes.map((n) => ({ ...clone(n), id: map[n.id], x: n.x - minX + x, y: n.y - minY + y, ai: undefined, glific: undefined, exits: n.exits.map((e) => ({ id: uid(), name: e.name, to: e.to && map[e.to] ? map[e.to] : null })) }));
     get().commit(`Pasted ${copies.length} step${copies.length > 1 ? 's' : ''}`, (f) => {
       f.nodes.push(...copies);
       if (!f.startId) f.startId = copies[0].id;
