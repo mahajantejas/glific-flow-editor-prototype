@@ -335,7 +335,7 @@ const defs: NodeDef[] = [
     about: t('Sends the contact’s last reply to a classifier that works out what they meant (their “intent”), then branches on it.'),
     fields: [
       { key: 'classifier', kind: 'select', source: 'classifiers', label: t('Classifier'), req: true },
-      { key: 'input', kind: 'expr', label: t('Text to classify'), help: t('Usually the last reply, @input.text.') },
+      { key: 'input', kind: 'expr', label: t('Text to classify'), help: t('Usually their last reply.') },
       rules(t('Rules for the intent')),
       { key: 'resultName', kind: 'text', label: t('Save the intent as') },
     ],
@@ -453,7 +453,7 @@ const defs: NodeDef[] = [
       { key: 'action', kind: 'select', options: ['Read a row', 'Write a row'], label: t('What do you want to do?'), req: true },
       { key: 'sheet', kind: 'select', source: 'sheets', label: t('Sheet'), req: true },
       // reading
-      { key: 'row', kind: 'expr', label: t('Find the row whose first column is'), req: true, showIf: (c) => c.action === 'Read a row', placeholder: t('e.g. @results.week or 2026-11-19'), help: t('Glific finds this value in the first column and reads that row.') },
+      { key: 'row', kind: 'expr', label: t('Find the row whose first column is'), req: true, showIf: (c) => c.action === 'Read a row', placeholder: t('Type @ to pick an answer, or type a fixed value such as 2026-11-19'), help: t('Glific finds this value in the first column and reads that row.') },
       { key: 'resultName', kind: 'text', label: t('Save the row as'), req: true, showIf: (c) => c.action === 'Read a row' },
       // writing
       { key: 'tab', kind: 'sheetTab', label: t('Tab (subsheet)'), req: true, showIf: (c) => c.action === 'Write a row' },

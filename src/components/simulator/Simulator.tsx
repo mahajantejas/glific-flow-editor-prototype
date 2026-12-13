@@ -6,10 +6,12 @@ import { newSim, stepSim, type Bubble, type Sim } from '../../common/FlowEngine'
 import { nodeOf, useStore } from '../../store/FlowStore';
 import { DEFS } from '../../common/StepRegistry';
 import { Icon } from '../UI/UI';
+import { PreviewAs } from '../UI/SavedInfo';
 
 type Skin = 'wa' | 'web';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const rich = (s: string) => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
+/** WhatsApp formatting, with values that came out empty highlighted so they are noticed before publishing. */
+const rich = (s: string) => esc(s).replaceAll(esc(t('(empty)')), `<mark class="si-empty">${esc(t('(empty)'))}</mark>`).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
 const clock = (i: number) => { const m = 41 + Math.floor(i / 2); return `10:${String(m % 60).padStart(2, '0')}`; };
 
 const Tabs = <T extends string>({ value, onChange, options, testid }: { value: T; onChange: (v: T) => void; options: [T, string, string][]; testid: string }) => (
@@ -83,13 +85,15 @@ export function Phone({ onClose }: { onClose?: () => void }) {
   const flow = useStore((s) => s.flow);
   const assets = useStore((s) => s.assets);
   const select = useStore((s) => s.select);
-  const [sim, setSim] = useState<Sim>(() => stepSim(flow, newSim(), assets));
+  const contact = useStore((s) => s.sampleContacts.find((c) => c.id === s.previewContactId));
+  const [sim, setSim] = useState<Sim>(() => stepSim(flow, newSim(contact), assets));
   const [text, setText] = useState('');
   const [stale, setStale] = useState(false);
   const [skin, setSkin] = useState<Skin>(flow.channel === 'Web' ? 'web' : 'wa');
   const [showLogs, setShowLogs] = useState(false);
   const logEnd = useRef<HTMLDivElement>(null);
   const startedWith = useRef(flow);
+  const startedAs = useRef(contact);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (startedWith.current !== flow) setStale(true);
@@ -104,8 +108,12 @@ export function Phone({ onClose }: { onClose?: () => void }) {
   const restart = () => {
     startedWith.current = flow;
     setStale(false);
-    setSim(stepSim(flow, newSim(), assets));
+    setSim(stepSim(flow, newSim(contact), assets));
   };
+  // a different sample contact means a different conversation
+  useEffect(() => { if (startedAs.current !== contact) { startedAs.current = contact; restart(); } }, [contact]); // eslint-disable-line
+  // answers given here become the sample values the picker shows
+  useEffect(() => { useStore.setState({ lastAnswers: sim.results }); }, [sim.results]);
   const send = (t: string) => {
     if (!t.trim() || !sim.at) return;
     setSim(stepSim(flow, sim, assets, t));
@@ -206,6 +214,7 @@ export function Phone({ onClose }: { onClose?: () => void }) {
           <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={restart} aria-label={t('Restart preview')} data-testid="phone-restart"><Icon name="RotateCcw" size={13} />{t('Restart')}</button>
           {onClose && <button className="ib" onClick={onClose} aria-label={t('Close preview')}><Icon name="X" size={14} /></button>}
         </div>
+        <PreviewAs className="border-b border-line px-3 py-1.5" />
         <div className="flex items-center gap-2 border-b border-line px-3 py-1.5"><span className="shrink-0 text-[11.5px] text-mute">{t('Show it on')}</span><Tabs value={skin} onChange={setSkin} testid="skin" options={[['wa', 'MessageCircle', t('WhatsApp')], ['web', 'Globe', t('Web chat')]]} /></div>
         {stale && (
           <button className="bg-amber/10 px-3 py-1.5 text-left text-[12px] text-amber" onClick={restart}>

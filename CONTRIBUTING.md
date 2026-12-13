@@ -40,7 +40,7 @@ which tag is live.
 
 ## What a pull request must keep true
 
-- `npm run build` passes.
+- `npm run build` and `npm test` pass.
 - Components do not import from `src/fixtures`. Anything that reads or writes data goes through `src/api`.
 - New UI text is written as `t('The English sentence')` and `npm run extract-translations` has been run,
   so `src/i18n/en/en.json` lists it.

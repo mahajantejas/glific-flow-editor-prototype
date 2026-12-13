@@ -10,6 +10,9 @@ import { createAssistant, createInteractiveTemplate, createNamedAsset, saveTempl
 import type { Assets, Interactive, NamedAssetKind } from '../../../api/types';
 import { StatusChip, TemplateManager, TplPreview, varCount } from '../../HSM/TemplateManager/TemplateManager';
 import { Button, Check, Chip, Drop, Icon, NodePicker, Pop, Sel } from '../../../components/UI/UI';
+import { PreviewAs, SavedInfoInput, SavedInfoScope, SavedInfoText, usePreviewResolver, type SavedInfoInputHandle } from '../../../components/UI/SavedInfo';
+import { ADD_SAVED_INFO_LABEL } from '../../../common/constants';
+import { checkNode, pathLabel, referencesIn } from '../../../common/SavedInfo';
 
 export { resultNames, translatables };
 type C = Record<string, any>;
@@ -26,70 +29,6 @@ export function optionsFor(f: Field, assets: Assets, flow: Flow): string[] {
 }
 
 const copy = (t: string) => navigator.clipboard?.writeText(t).catch(() => {});
-
-/* ---------- expression input with @ autocomplete ---------- */
-function completions(flow: Flow, assets: Assets) {
-  return [
-    ['contact.name', t('the contact’s name')], ['contact.phone', ''], ['contact.language', ''],
-    ...assets.contactFields.map((c) => [`contact.fields.${c}`, t('contact field')]),
-    ...resultNames(flow).flatMap((r) => [[`results.${r}`, t('saved in this flow')], [`results.${r}.category`, t('which path it took')]]),
-    ['input.text', t('the last reply')], ['flow.name', ''], ['contact.active_profile_name', ''], ['contact.list_profiles', ''], ['global', t('organisation globals')], ['calendar', t('dates and times')],
-  ] as [string, string][];
-}
-
-export function Expr({ value, onChange, multiline, placeholder, rows, refOut, max }: { value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; rows?: number; refOut?: { current: any }; max?: number }) {
-  const flow = useStore((s) => s.flow);
-  const assets = useStore((s) => s.assets);
-  const ref = useRef<any>(null);
-  const [tok, setTok] = useState<{ q: string; start: number } | null>(null);
-  const [idx, setIdx] = useState(0);
-  const all = useMemo(() => completions(flow, assets), [flow, assets]);
-  const hits = tok ? all.filter(([k]) => k.includes(tok.q)).slice(0, 8) : [];
-  const scan = (v: string, caret: number) => {
-    const m = /@([\w.]*)$/.exec(v.slice(0, caret));
-    setTok(m ? { q: m[1], start: caret - m[1].length } : null);
-    setIdx(0);
-  };
-  const pick = (k: string) => {
-    if (!tok) return;
-    const caret = ref.current?.selectionStart ?? value.length;
-    onChange(value.slice(0, tok.start) + k + value.slice(caret));
-    setTok(null);
-  };
-  const props = {
-    ref: (el: any) => { ref.current = el; if (refOut) refOut.current = el; },
-    className: 'fld',
-    value: value ?? '',
-    placeholder,
-    onChange: (e: any) => { onChange(e.target.value); scan(e.target.value, e.target.selectionStart); },
-    onBlur: () => setTimeout(() => setTok(null), 150),
-    onKeyDown: (e: any) => {
-      if (!hits.length) return;
-      if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => (i + 1) % hits.length); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => (i - 1 + hits.length) % hits.length); }
-      else if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); pick(hits[idx][0]); }
-      else if (e.key === 'Escape') { e.stopPropagation(); setTok(null); }
-    },
-  };
-  const len = (value || '').length;
-  const holder = useRef<HTMLDivElement>(null);
-  return (
-    <div className="relative" ref={holder}>
-      {multiline ? <textarea rows={rows || 3} {...props} /> : <input {...props} />}
-      {multiline && max && <div className={`absolute right-2 bottom-2 rounded bg-white/90 px-1 text-[11px] ${len > max ? 'font-semibold text-red' : 'text-mute'}`}>{len} / {max}</div>}
-      {hits.length > 0 && (
-        <Drop anchor={holder} open width={320} className="py-1">
-          {hits.map(([k, d], i) => (
-            <div key={k} className={`flex cursor-pointer justify-between gap-2 px-2 py-1 text-[12.5px] ${i === idx ? 'bg-hover' : ''}`} onMouseDown={(e) => { e.preventDefault(); pick(k); }}>
-              <span className="font-mono">@{k}</span><span className="truncate text-mute">{d}</span>
-            </div>
-          ))}
-          <div className="border-t border-line px-2 pt-1 text-[10.5px] text-mute">{t('Tab to complete, enter to select')}</div>
-        </Drop>
-      )}
-    </div>
-  );
-}
 
 /* ---------- layout helpers ---------- */
 function Row({ label, help, req, opt, start, tag, children }: { label?: string; help?: string; req?: boolean; opt?: boolean; start?: boolean; tag?: string; children?: ReactNode }) {
@@ -221,7 +160,7 @@ function Rules({ rules, onChange, label, what }: { rules: Rule[]; onChange: (r: 
                 </select>
                 {op.args === 0 ? <span className="text-[12px] text-mute">{t('nothing to fill in')}</span> : (
                   <div className="flex items-center gap-1.5">
-                    <input className="fld" value={r.value} placeholder={isNew ? (rules.length ? t('Add another rule…') : t('Type the expected answer…')) : op.args === 2 ? t('from') : op.group === 'Words' ? t('yes y haan ok') : t('value')} onChange={(e) => set(i, { value: e.target.value })} aria-label={t('Value')} />
+                    <div className="min-w-0 flex-1"><SavedInfoInput compact value={r.value} placeholder={isNew ? (rules.length ? t('Add another rule…') : t('Type the expected answer…')) : op.args === 2 ? t('from') : op.group === 'Words' ? t('yes y haan ok') : t('value')} onChange={(v) => set(i, { value: v })} ariaLabel={t('Value')} /></div>
                     {op.args === 2 && <><span className="text-[12px] text-mute">{t('to')}</span><input className="fld" value={r.value2 || ''} placeholder={t('to')} onChange={(e) => set(i, { value2: e.target.value })} aria-label={t('Upper value')} /></>}
                   </div>
                 )}
@@ -333,7 +272,7 @@ function SheetOptions({ c, set }: { c: C; set: SetFn }) {
       {sheet && tab && (
         <>
           <div className="mt-2.5 mb-0.5 text-[12px] font-medium">{t('Read the row whose “{{col}}” is', { col: tab.columns[0] })}<Tag req /></div>
-          <Expr value={c.sheetRow || ''} placeholder={t('e.g. @results.week, @contact.fields.village or a fixed value')} onChange={(v) => set({ sheetRow: v })} />
+          <SavedInfoInput value={c.sheetRow || ''} placeholder={t('Type @ to pick an answer or contact detail, or type a fixed value')} onChange={(v) => set({ sheetRow: v })} />
           <div className="mt-2.5 flex flex-wrap items-center gap-2"><span className="text-[12px] font-medium">{t('Show the options as')}</span><Seg value={asList ? 'list' : 'quick'} onChange={(v) => set({ sheetShow: v, sheetCols: cols.slice(0, v === 'list' ? LIMITS.listRows : LIMITS.buttons) })} options={[['quick', t('Buttons (up to {{n}})', { n: LIMITS.buttons })], ['list', t('A list (up to {{n}})', { n: LIMITS.listRows })]]} /></div>
           {asList && <div className="mt-2 w-1/2 pr-1"><Limited label={t('Button that opens the list')} req value={c.listTitle || ''} max={LIMITS.listTitle} onChange={(v) => set({ listTitle: v })} /></div>}
           <div className="mt-2.5 mb-1 flex items-center text-[12px] font-medium">{t('Columns to show as options')}<Tag req /><span className="ml-auto text-[11.5px] font-normal text-mute">{t('{{n}} of {{max}} chosen', { n: cols.length, max })}</span></div>
@@ -355,7 +294,7 @@ function SheetOptions({ c, set }: { c: C; set: SetFn }) {
 
 function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
   const assets = useStore((s) => s.assets);
-  const ta = useRef<HTMLTextAreaElement | null>(null);
+  const ta = useRef<SavedInfoInputHandle>(null);
   const [emoji, setEmoji] = useState(false);
   const [manage, setManage] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -365,20 +304,8 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
   const mode = replyMode(c);
   const kind = c.useTemplate ? 'tpl' : c.useSaved ? 'saved' : 'own';
   const inter = isInteractive(c); // an interactive message is its own step, with its own options
-  const wrap = (ch: string) => {
-    const el = ta.current;
-    if (!el) return;
-    const [a, b] = [el.selectionStart, el.selectionEnd];
-    const sel = text.slice(a, b) || 'text';
-    set({ text: text.slice(0, a) + ch + sel + ch + text.slice(b) });
-    setTimeout(() => { el.focus(); el.setSelectionRange(a + 1, a + 1 + sel.length); });
-  };
-  const insert = (s: string) => {
-    const el = ta.current;
-    const a = el?.selectionStart ?? text.length;
-    set({ text: text.slice(0, a) + s + text.slice(a) });
-    setTimeout(() => { el?.focus(); el?.setSelectionRange(a + s.length, a + s.length); });
-  };
+  const wrap = (mark: string) => ta.current?.wrapSelection(mark);
+  const insert = (text: string) => ta.current?.insertText(text);
   const rowTitles = listSections(c).flatMap((s) => s.rows.map((r) => r.title)).filter(Boolean);
   const toKind = (k: string) => set(
     k === 'quick' ? { buttonKind: 'quick', buttons: (buttons.filter(Boolean).length ? buttons : rowTitles.length ? rowTitles : ['']).slice(0, LIMITS.buttons) }
@@ -415,11 +342,11 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
                 <div className="mt-3">
                   <div className="mb-1 text-[12.5px] font-semibold">{t('Fill in the variables')}<Tag req /></div>
                   {Array.from({ length: varCount(tpl.body) }, (_, i) => (
-                    <div key={i} className="mb-1.5 flex items-center gap-2"><span className="w-12 font-mono text-[12px] text-mute">{`{{${i + 1}}}`}</span><div className="flex-1"><Expr value={c.templateVars?.[i] || ''} placeholder={t('e.g. {{example}}', { example: i === 0 ? '@contact.name' : tpl.samples[i] || t('value') })} onChange={(v) => { const tv = [...(c.templateVars || [])]; tv[i] = v; set({ templateVars: tv }); }} /></div></div>
+                    <div key={i} className="mb-1.5 flex items-center gap-2"><span className="w-12 font-mono text-[12px] text-mute">{`{{${i + 1}}}`}</span><div className="flex-1"><SavedInfoInput value={c.templateVars?.[i] || ''} placeholder={t('e.g. {{example}}', { example: i === 0 ? '@contact.name' : tpl.samples[i] || t('value') })} onChange={(v) => { const tv = [...(c.templateVars || [])]; tv[i] = v; set({ templateVars: tv }); }} /></div></div>
                   ))}
                 </div>
               )}
-              {tpl.header && tpl.header.kind !== 'Text' && <div className="mt-2"><div className="mb-1 text-[12.5px] font-semibold">{t('{{kind}} for the header', { kind: tpl.header.kind })}<Tag req /></div><Expr value={c.attachments?.[0]?.url || ''} placeholder="https://" onChange={(v) => set({ attachments: [{ type: `${tpl.header!.kind === 'Document' ? 'PDF Document' : tpl.header!.kind} URL`, url: v }] })} /></div>}
+              {tpl.header && tpl.header.kind !== 'Text' && <div className="mt-2"><div className="mb-1 text-[12.5px] font-semibold">{t('{{kind}} for the header', { kind: tpl.header.kind })}<Tag req /></div><SavedInfoInput value={c.attachments?.[0]?.url || ''} placeholder="https://" onChange={(v) => set({ attachments: [{ type: `${tpl.header!.kind === 'Document' ? 'PDF Document' : tpl.header!.kind} URL`, url: v }] })} /></div>}
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-line p-4 text-center">
@@ -449,14 +376,14 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
             <button className="ib line-through" onClick={() => wrap('~')} data-tip={t('Strikethrough')} aria-label={t('Strikethrough')}>S</button>
             <span className="mx-1 h-4 w-px bg-line" />
             <button className="ib" onClick={() => setEmoji(!emoji)} data-tip={t('Emoji')} aria-label={t('Emoji')}><Icon name="Smile" size={15} /></button>
-            <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={() => insert('@contact.name')} data-tip={t('Insert the contact’s name')}><Icon name="AtSign" size={13} />{t('Name')}</button>
+            <button className="ib !w-auto gap-1 px-1.5 text-[12px] font-medium" onMouseDown={(e) => e.preventDefault()} onClick={(e) => ta.current?.openPicker(e.currentTarget)} data-testid="add-saved-info"><Icon name="AtSign" size={13} />{ADD_SAVED_INFO_LABEL}</button>
             <span className="flex-1" />
             <button className="ai-btn" onClick={() => askNode('write', { id: nodeId, type: msgType(c), config: c })} data-testid="write-ai"><Icon name="Sparkles" size={12} />{t('Write with AI')}</button>
             <Pop open={emoji} onClose={() => setEmoji(false)} className="top-full left-24 mt-1 grid w-56 grid-cols-8 gap-0.5">
               {EMOJI.map((e) => <button key={e} className="rounded p-0.5 text-[17px] hover:bg-hover" onClick={() => { insert(e); setEmoji(false); }}>{e}</button>)}
             </Pop>
           </div>
-          <div className="[&_.fld]:rounded-t-none"><Expr multiline rows={5} value={text} onChange={(v) => set({ text: v })} placeholder={mode === 'none' ? t('Type the message, or leave this empty and add media below.') : t('Type the message. Use @ to insert a variable.')} refOut={ta} max={mode === 'list' ? LIMITS.listBody : LIMITS.body} /></div>
+          <div className="[&_.fld]:rounded-t-none"><SavedInfoInput multiline rows={5} value={text} onChange={(v) => set({ text: v })} placeholder={mode === 'none' ? t('Type the message, or leave this empty and add media below.') : t('Type the message. Type @ to add the contact’s name or an answer.')} ref={ta} hideButton max={mode === 'list' ? LIMITS.listBody : LIMITS.body} /></div>
           {/* media: sits right under the text, because a message can be media alone */}
           {(mode === 'none' || mode === 'quick') && <div className="mt-3 rounded-xl border border-line p-3" data-testid="media-box">
             <div className="flex items-center gap-2">
@@ -469,7 +396,7 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
                 <option value="">{t('No media')}</option>
                 {ATTACHMENT_TYPES.map((t) => <option key={t} value={t}>{MEDIA_LABEL[t] || t}</option>)}
               </select>
-              {atts[0] && <div className="min-w-0 flex-1"><Expr value={atts[0].url} placeholder={atts[0].type === 'Upload Attachment' ? t('Choose a file (not in prototype): type a file name') : atts[0].type === 'Expression' ? '@results.photo' : t('Paste the link, https://')} onChange={(v) => set({ attachments: [{ ...atts[0], url: v }] })} /></div>}
+              {atts[0] && <div className="min-w-0 flex-1"><SavedInfoInput value={atts[0].url} placeholder={atts[0].type === 'Upload Attachment' ? t('Choose a file (not in prototype): type a file name') : atts[0].type === 'Expression' ? t('Type @ to pick the answer that holds the file') : t('Paste the link, https://')} onChange={(v) => set({ attachments: [{ ...atts[0], url: v }] })} /></div>}
               {atts[0] && <button className="ib shrink-0" onClick={() => set({ attachments: [] })} aria-label={t('Remove media')} data-tip={t('Remove media')} data-testid="media-remove"><Icon name="X" size={13} /></button>}
             </div>
             {mediaOnly(c) && !text.trim() && <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-hover px-2 py-1.5 text-[12px]" data-testid="media-only-note"><Icon name="CircleCheck" size={13} className="shrink-0 text-brand" />{t('This goes out as {{kind}} only, with no text.', { kind: String(atts[0].type).replace(' URL', '').replace('Upload Attachment', 'media').toLowerCase() })}</div>}
@@ -626,13 +553,13 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
         null,
       );
     }
-    case 'expr': return row(<Expr value={c[f.key] ?? ''} placeholder={f.placeholder} onChange={put} />);
+    case 'expr': return row(<SavedInfoInput value={c[f.key] ?? ''} placeholder={f.placeholder} onChange={put} />);
     case 'json': {
       let bad = '';
       try { JSON.parse(c[f.key] || '{}'); } catch (e: any) { bad = e.message; }
-      return row(<textarea className={`fld font-mono !text-[12.5px] ${bad ? '!border-red' : ''}`} rows={8} value={c[f.key] ?? ''} onChange={(e) => put(e.target.value)} spellCheck={false} />, bad ? <div className="mt-1 text-[12px] text-red">{t('Not valid JSON yet:')} {bad}</div> : null);
+      return row(<SavedInfoInput multiline code rows={8} value={c[f.key] ?? ''} onChange={put} />, bad ? <div className="mt-1 text-[12px] text-red">{t('Not valid JSON yet:')} {bad}</div> : null);
     }
-    case 'textarea': return row(<Expr multiline rows={f.rows || 4} value={c[f.key] ?? ''} placeholder={f.placeholder} onChange={put} max={f.i18n ? LIMITS.body : undefined} />);
+    case 'textarea': return row(<SavedInfoInput multiline rows={f.rows || 4} value={c[f.key] ?? ''} placeholder={f.placeholder} onChange={put} max={f.i18n ? LIMITS.body : undefined} />);
     case 'number': return row(<input type="number" className="fld" value={c[f.key] ?? 0} onChange={(e) => put(+e.target.value)} />);
     case 'check': return <div className="mb-4"><Check checked={!!c[f.key]} onChange={put}>{f.label}</Check>{f.help && <div className="hlp">{f.help}</div>}</div>;
     case 'select': {
@@ -679,7 +606,7 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
       const rows: { k: string; v: string }[] = c[f.key] || [];
       const all = [...rows, { k: '', v: '' }];
       const upd = (i: number, p: any) => put(all.map((r, j) => (j === i ? { ...r, ...p } : r)).filter((r) => r.k || r.v));
-      return row(all.map((r, i) => <div key={i} className="mb-1.5 flex gap-2"><input className="fld" placeholder={t('Header name')} value={r.k} onChange={(e) => upd(i, { k: e.target.value })} /><input className="fld" placeholder={t('Value')} value={r.v} onChange={(e) => upd(i, { v: e.target.value })} /></div>));
+      return row(all.map((r, i) => <div key={i} className="mb-1.5 flex gap-2"><input className="fld" placeholder={t('Header name')} value={r.k} onChange={(e) => upd(i, { k: e.target.value })} /><div className="min-w-0 flex-1"><SavedInfoInput compact placeholder={t('Value')} value={r.v} onChange={(v) => upd(i, { v })} /></div></div>));
     }
     case 'table': {
       const rows: any[] = c[f.key] || [];
@@ -691,7 +618,7 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
             <div key={i} className="mb-1.5 flex gap-2">
               {f.columns!.map((col) => col.source
                 ? <div key={col.key} className="flex-1"><Combo value={r[col.key] || ''} onChange={(v) => upd(i, col.key, v)} options={listFor(col.source)} placeholder={col.add ? t('Search or type a new one') : t('Search')} onAdd={col.add ? adder(col.source) : undefined} what={WHAT[col.source]} norm={col.source === 'results' ? snake : undefined} commitOnBlur={col.source === 'results'} /></div>
-                : <div key={col.key} className="flex-1"><Expr value={r[col.key] || ''} onChange={(v) => upd(i, col.key, v)} /></div>)}
+                : <div key={col.key} className="flex-1"><SavedInfoInput compact value={r[col.key] || ''} onChange={(v) => upd(i, col.key, v)} /></div>)}
               <button className="ib" onClick={() => put(rows.filter((_, j) => j !== i))} aria-label={t('Remove row')}><Icon name="X" size={13} /></button>
             </div>
           ))}
@@ -706,7 +633,7 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
           {rows.map((r, i) => (
             <div key={i} className="mb-1.5 flex gap-2">
               <select className="fld !w-44" value={r.type} onChange={(e) => put(rows.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)), 'attachments')}>{ATTACHMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-              <input className="fld" value={r.url} placeholder="https://" onChange={(e) => put(rows.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)), 'attachments')} />
+              <div className="min-w-0 flex-1"><SavedInfoInput value={r.url} placeholder="https://" onChange={(v) => put(rows.map((x, j) => (j === i ? { ...x, url: v } : x)), 'attachments')} /></div>
               <button className="ib" onClick={() => put(rows.filter((_, j) => j !== i), 'attachments')} aria-label={t('Remove attachment')}><Icon name="X" size={13} /></button>
             </div>
           ))}
@@ -727,7 +654,7 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
       return (
         <div className="mb-5 rounded-xl border border-line p-3">
           <Check checked={!!c.timeoutOn} onChange={(v) => put(v, 'timeoutOn')}>{f.label}</Check>
-          {c.timeoutOn && <div className="mt-2 flex items-center gap-2"><span className="text-[12.5px] text-mute">{t('after')}</span><div className="w-48"><Sel value={c.timeout} onChange={(v) => put(v, 'timeout')} options={DURATIONS} /></div>{c.timeout === 'expression' && <div className="flex-1"><Expr value={c.timeoutExpr || ''} onChange={(v) => put(v, 'timeoutExpr')} placeholder="@results.wait_minutes" /></div>}</div>}
+          {c.timeoutOn && <div className="mt-2 flex items-center gap-2"><span className="text-[12.5px] text-mute">{t('after')}</span><div className="w-48"><Sel value={c.timeout} onChange={(v) => put(v, 'timeout')} options={DURATIONS} /></div>{c.timeout === 'expression' && <div className="flex-1"><SavedInfoInput value={c.timeoutExpr || ''} onChange={(v) => put(v, 'timeoutExpr')} placeholder="@results.wait_minutes" /></div>}</div>}
           {c.timeoutOn && <div className="hlp">{t('Adds a “No Response” path.')}</div>}
         </div>
       );
@@ -746,7 +673,7 @@ function FieldView({ f, def, c, set, nodeId, start }: { f: Field; def: NodeDef; 
             <div key={col} className="grid grid-cols-[40px_160px_1fr] items-center border-t border-line px-2 py-1.5">
               <span className="font-mono text-[12px] text-mute">{String.fromCharCode(65 + i)}</span>
               <span className="text-[12.5px] font-medium">{col}</span>
-              <Expr value={cells[col] || ''} placeholder={col === 'date' ? '@calendar.current_date' : col === 'name' ? '@contact.name' : col === 'phone' ? '@contact.phone' : t('leave empty to skip')} onChange={(v) => put({ ...cells, [col]: v }, 'cells')} />
+              <SavedInfoInput value={cells[col] || ''} placeholder={t('Type @ to add saved info, or leave empty to skip')} onChange={(v) => put({ ...cells, [col]: v }, 'cells')} />
             </div>
           ))}
         </div>,
@@ -767,8 +694,8 @@ function TranslateForm({ nodeId, lang }: { nodeId: string; lang: string }) {
       {items.map((it) => (
         <div key={it.key} className={`mb-3 rounded-xl p-3 ${tr[it.key] ? 'bg-hover' : 'bg-yellow-50 ring-1 ring-yellow-300'}`}>
           <div className="text-[12px] font-semibold">{it.label}</div>
-          <div className="mb-1.5 text-[13px] text-mute">{it.source}</div>
-          <textarea className="fld" rows={it.source.length > 60 ? 4 : 1} placeholder={t('{{lang}} translation', { lang })} value={tr[it.key] || ''} onChange={(e) => setI18n(lang, it.key, e.target.value)} />
+          <div className="mb-1.5 text-[13px] leading-relaxed text-mute"><SavedInfoText text={it.source} small /></div>
+          <SavedInfoInput multiline rows={it.source.length > 60 ? 4 : 1} placeholder={t('{{lang}} translation', { lang })} value={tr[it.key] || ''} onChange={(v) => setI18n(lang, it.key, v)} />
         </div>
       ))}
     </div>
@@ -779,8 +706,12 @@ function TranslateForm({ nodeId, lang }: { nodeId: string; lang: string }) {
 function Preview({ type, c }: { type: string; c: C }) {
   const assets = useStore((s) => s.assets);
   const msg = type === 'send_msg' || type === 'send_interactive_msg';
+  const resolve = usePreviewResolver();
+  const empty = t('(empty)');
+  /** A text as the chosen sample contact would get it. */
+  const filled = (text: string) => resolve(text || '').map((p) => (p.empty ? empty : p.text)).join('');
   const tpl = (msg && c.useTemplate) || type === 'send_broadcast' ? assets.templates.find((t) => t.name === c.template) : null;
-  if (tpl) return <TplPreview t={tpl} vars={c.templateVars || []} />;
+  if (tpl) return <TplPreview t={tpl} vars={(c.templateVars || []).map(filled)} />;
   const im = msg && c.useSaved ? assets.interactives.find((t) => t.name === c.interactive) : null;
   const mode = !msg ? 'none' : im ? (im.kind === 'List' ? 'list' : 'quick') : c.useSaved ? 'none' : replyMode(c);
   const body: string = im ? im.body : msg && c.useSaved ? '' : c.text || '';
@@ -790,14 +721,18 @@ function Preview({ type, c }: { type: string; c: C }) {
   const buttons: string[] = im ? im.options : mode === 'quick' ? (c.buttons || []).filter(Boolean) : mode === 'sheet' ? sheetCols : mode === 'location' ? [`📍 ${c.locLabel || 'Send location'}`] : [];
   const secs: ListSection[] = im ? [{ title: '', rows: im.options.map((t) => ({ title: t, desc: '' })) }] : mode === 'sheet' ? [{ title: '', rows: sheetCols.map((t) => ({ title: t, desc: '' })) }] : listSections(c);
   const media = msg && !c.useSaved && c.attachments?.[0] ? c.attachments[0].type.replace(' URL', '') : '';
+  // saved info is swapped for placeholders while the WhatsApp formatting is applied, then filled in, so *bold* around a chip still works
+  const parts = resolve(body);
+  const bodyHtml = waHtml(parts.map((p, i) => (p.reference ? `\uE000${i}\uE001` : p.text)).join('')).replace(/\uE000(\d+)\uE001/g, (_m, i) => (parts[+i].empty ? `<mark class="si-empty">${esc(empty)}</mark>` : esc(parts[+i].text)));
+  const missing = [...new Set(parts.filter((p) => p.empty).map((p) => p.label))];
   return (
     <div className="wa-bg rounded-xl p-3">
       <div className="w-fit max-w-full">
         <div className="wa-in rounded-lg p-2 text-[13px] text-black">
           {media && <div className="mb-1.5 flex h-24 items-center justify-center rounded bg-black/10 text-[12px] text-black/60">{media}</div>}
-          {decor && c.header && <div className="mb-0.5 font-semibold break-words">{c.header}</div>}
-          {body ? <div className="break-words whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: waHtml(body) }} /> : media && mode === 'none' ? null : <span className="text-black/40">{t('Your message appears here')}</span>}
-          {decor && c.footer && <div className="mt-1 text-[11.5px] break-words text-black/50">{c.footer}</div>}
+          {decor && c.header && <div className="mb-0.5 font-semibold break-words">{filled(c.header)}</div>}
+          {body ? <div className="break-words whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: bodyHtml }} /> : media && mode === 'none' ? null : <span className="text-black/40">{t('Your message appears here')}</span>}
+          {decor && c.footer && <div className="mt-1 text-[11.5px] break-words text-black/50">{filled(c.footer)}</div>}
           {asList && <div className="mt-1.5 border-t border-black/10 pt-1.5 text-center text-[12.5px] font-medium text-sky-700">☰ {(im ? 'Choose' : c.listTitle) || 'Choose'}</div>}
         </div>
         {!asList && buttons.map((b, i) => <div key={i} className="wa-in mt-1 rounded-lg py-1.5 text-center text-[12.5px] font-medium text-sky-700">{b}</div>)}
@@ -813,6 +748,7 @@ function Preview({ type, c }: { type: string; c: C }) {
         )}
         {mode === 'sheet' && <div className="mt-1 text-[10.5px] text-white/70">{t('Options are filled in from the sheet row when the message is sent.')}</div>}
       </div>
+      {missing.map((label) => <div key={label} className="mt-2 flex items-start gap-1.5 rounded-lg bg-white/95 px-2 py-1.5 text-[11.5px] text-ink" data-testid="preview-empty-warning"><Icon name="CircleAlert" size={12} className="mt-0.5 shrink-0 text-amber" />{t('{{label}} is empty for this contact. Click the chip to add a fallback.', { label })}</div>)}
     </div>
   );
 }
@@ -820,6 +756,9 @@ function Preview({ type, c }: { type: string; c: C }) {
 /** Click-to-copy variable chip, used in the editor and on canvas nodes. */
 export function VarChip({ v, tip, small }: { v: string; tip?: string; small?: boolean }) {
   const [done, setDone] = useState(false);
+  const [reference] = referencesIn(v);
+  // what a step saves is named the way the picker names it; the expression itself stays out of sight
+  if (reference && reference.raw === v) return <span className={`inline-flex max-w-full items-center gap-1 rounded-md border border-brand/50 bg-tint font-medium text-ink ${small ? 'px-1 text-[10.5px] leading-[1.45]' : 'px-1.5 text-[12px] leading-[1.5]'}`} data-tip={tip} data-testid="saved-chip"><span className="truncate">{pathLabel(reference.path)}</span>{reference.mode === 'matched' && <span className="shrink-0 font-normal opacity-70">{t('(matched option)')}</span>}</span>;
   return (
     <button className={`nodrag inline-flex max-w-full items-center gap-1 rounded-md bg-hover font-mono text-brand hover:ring-1 hover:ring-brand ${small ? 'px-1 py-px text-[10.5px]' : 'px-1.5 py-0.5 text-[12px]'}`} onClick={(e) => { e.stopPropagation(); copy(v); setDone(true); setTimeout(() => setDone(false), 1100); }} data-tip={done ? t('Copied') : tip ? t('{{tip}} · click to copy', { tip }) : t('Click to copy')} data-testid="var-chip">
       <span className="truncate">{v}</span><Icon name={done ? 'Check' : 'Copy'} size={small ? 9 : 11} className="shrink-0" />
@@ -831,11 +770,13 @@ function OutputStrip({ def, c }: { def: NodeDef; c: C }) {
   const assets = useStore((s) => s.assets);
   const out = def.output?.(c, assets);
   if (!out || (!out.vars.length && !out.note)) return null;
-  if (!out.vars.length) return null; // “what comes next” is shown on the canvas and in the step menu, not here
+  // a placeholder such as @results.session.<key> is syntax, not something to show: the picker lists the real fields
+  const vars = out.vars.filter(([v]) => !v.includes('<'));
+  if (!vars.length) return null; // “what comes next” is shown on the canvas and in the step menu, not here
   return (
     <div className="-mt-2 mb-4 flex flex-wrap items-center gap-1.5" data-testid="output-strip">
-      <span className="text-[12px] text-mute">{t('Use in later steps as')}</span>
-      {out.vars.map(([v, d]) => <VarChip key={v} v={v} tip={d} />)}
+      <span className="text-[12px] text-mute">{t('Later steps can use (type @ in any text):')}</span>
+      {vars.map(([v, d]) => <VarChip key={v} v={v} tip={d} />)}
     </div>
   );
 }
@@ -867,7 +808,12 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
   const main = fields.filter((f) => !f.adv);
   const [extrasOpen] = useState(() => def.fields.some((f) => f.adv && (f.kind === 'check' ? !!node.config[f.key] : !isEmpty(f, node.config))));
   const firstMissing = fields.find((f) => isReq(f, config) && isEmpty(f, config));
-  const problems = def.check?.(config) || [];
+  const flow = useStore((s) => s.flow);
+  const assets = useStore((s) => s.assets);
+  // saved info that no longer exists counts as unfinished; saved info that may be empty is only pointed out
+  const infoIssues = useMemo(() => checkNode(flow, assets, { id, type, config }).map((p) => ({ ...p, text: p.text.replace(`${DEFS[type].title}: `, '') })), [flow, assets, id, type, config]);
+  const problems = [...(def.check?.(config) || []), ...infoIssues.filter((p) => p.level === 'error').map((p) => p.text)];
+  const notes = infoIssues.filter((p) => p.level === 'warning').map((p) => p.text);
   const dirty = type !== node.type || JSON.stringify(config) !== JSON.stringify(node.config);
   const close = () => setStore({ editing: null });
   const cancel = () => { if (isNew) removeNode(id); close(); };
@@ -898,7 +844,7 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
     if (side) setPos((p) => ({ ...p, x: Math.max(16, Math.min(p.x, window.innerWidth - width - 52 - 330 - 16)) }));
   }, [side, width]);
   useEffect(() => {
-    setTimeout(() => body.current?.querySelector<HTMLElement>('[data-start] textarea, [data-start] input, [data-start] button, textarea, input')?.focus(), 80);
+    setTimeout(() => body.current?.querySelector<HTMLElement>('[data-start] [contenteditable=true], [data-start] textarea, [data-start] input, [data-start] button, [contenteditable=true], textarea, input')?.focus(), 80);
   }, []);
   useEffect(() => {
     editorBridge.apply = set;
@@ -914,6 +860,7 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
     return () => { editorBridge.apply = null; editorBridge.ctx = null; editorBridge.dirty = false; window.removeEventListener('keydown', k); };
   }); // eslint-disable-line
   const color = nodeColor(type);
+  const scope = useMemo(() => ({ nodeId: id }), [id]);
   const askAi = () => useStore.setState((s) => ({ side: 'assistant', askTick: s.askTick + 1 }));
   const one = (f: Field, i: number) => (
     <div key={f.key + i + f.kind}>
@@ -922,6 +869,7 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
     </div>
   );
   return (
+    <SavedInfoScope.Provider value={scope}>
     <div className="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_18px_60px_-10px_rgba(4,20,12,.45)]" style={{ left: pos.x, top: pos.y, width, maxWidth: 'calc(100vw - 24px)', maxHeight: `calc(100vh - ${pos.y + 12}px)`, minWidth: 420, minHeight: 240, resize: 'both' }} role="dialog" aria-label={t('Edit {{title}}', { title: def.title })} data-testid="editor">
       <div
         className="flex shrink-0 cursor-grab touch-none items-center gap-2.5 px-3.5 py-2 text-white select-none active:cursor-grabbing" style={{ background: color }} data-testid="editor-handle" data-tip-none
@@ -961,6 +909,7 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
         {hasPreview && (
           <div className="w-[240px] shrink-0 overflow-auto border-l border-line bg-page p-3">
             <div className="mb-1.5 text-[11px] font-semibold tracking-wider text-mute uppercase">{t('What the contact sees')}</div>
+            <PreviewAs className="mb-2" />
             <Preview type={type} c={config} />
           </div>
         )}
@@ -971,7 +920,7 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
         ) : (
           <>
             <div className="min-w-[140px] flex-1 text-[12.5px]">
-              {problems.length ? <span className="flex items-center gap-1.5 text-amber"><Icon name="TriangleAlert" size={14} className="shrink-0" /><span className="line-clamp-2"><b>{t('To finish:')}</b> {problems.join(' ')}</span></span> : <span className="flex items-center gap-1.5 text-brand"><Icon name="CircleCheck" size={14} />{t('Everything needed is filled in.')}</span>}
+              {problems.length ? <span className="flex items-center gap-1.5 text-amber"><Icon name="TriangleAlert" size={14} className="shrink-0" /><span className="line-clamp-2"><b>{t('To finish:')}</b> {problems.join(' ')}</span></span> : notes.length ? <span className="flex items-center gap-1.5 text-amber" data-testid="editor-notes"><Icon name="CircleAlert" size={14} className="shrink-0" /><span className="line-clamp-2">{notes.join(' ')}</span></span> : <span className="flex items-center gap-1.5 text-brand"><Icon name="CircleCheck" size={14} />{t('Everything needed is filled in.')}</span>}
             </div>
             <Button size="sm" variant="tertiary" onPress={cancel} data-testid="editor-cancel">{isNew ? t('Discard step') : dirty ? t('Discard changes') : t('Close')}</Button>
             {problems.length > 0 && <Button size="sm" variant="outline" onPress={save} data-testid="editor-save-draft">{t('Save as incomplete')}</Button>}
@@ -980,6 +929,7 @@ function EditorInner({ id, isNew }: { id: string; isNew: boolean }) {
         )}
       </div>
     </div>
+    </SavedInfoScope.Provider>
   );
 }
 

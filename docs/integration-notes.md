@@ -115,6 +115,34 @@ behind it should be the real one.
 The full list of differences between the editor's working model and Glific flow JSON is in the "Flow data"
 section of the README.
 
+## Saved info (`src/api/savedInfo.ts`)
+
+Sample values behind the "Add saved info" picker and the previews. The list of what exists (contact fields,
+answers, webhook steps) is worked out in the browser from the flow and from `getContactFields`.
+
+| Function | Returns today | Stands in for |
+|---|---|---|
+| `getSampleContacts()` | Two fictional contacts, one with details missing | The simulator contact plus one or two real or seeded contacts the user may preview as |
+| `getLatestWebhookResponse(flowUuid, resultName)` | Always `null` (not called yet) | The most recent webhook log for that step (`webhookLogs` query) |
+| `runWebhookTest({ url, method, body })` | A fixed sample response after 0.6 s | A backend call that runs the webhook once with sample data and returns the JSON |
+
+❓ **Fallback.** A fallback is stored in the text as `<%= @contact.fields.village || "your village" %>`. The engine
+evaluates this today for a missing value. Should a value that exists but is an empty string also fall back? `||`
+alone will not do that.
+
+❓ **Display names.** Chips should show the name the user gave ("School name"). Contact fields have a name and a
+shortcode in Glific; the prototype's `getContactFields` returns shortcodes only, so labels are made from them.
+Flow results have only their key. Should results get a display name?
+
+❓ **Test runs.** Is there, or can there be, an endpoint that runs one webhook step outside a flow? If not, the
+picker can only offer the last logged response and fields typed by hand.
+
+❓ **Expected fields.** Fields typed by hand are kept on the webhook step under `_ui.editor`. Same question as
+for `_ui.editor` in general.
+
+❓ **Checks.** The backend's publish check should also reject a reference to a contact field or result that does
+not exist, so the block does not depend on the browser.
+
 ## AI (`src/api/ai.ts`)
 
 All of these are scripted. None calls a model.

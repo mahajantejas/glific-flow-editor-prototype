@@ -90,7 +90,7 @@ export function ask(text: string) {
   // with a step open, questions are about that step and what is filled in so far
   if (editorBridge.ctx && !/build|check this flow|translate|explain this flow/i.test(text)) return askNodeText(text, editorBridge.ctx());
   st.say({ from: 'user', text });
-  void askFlowAssistant(text, { flow: st.flow, lang: st.lang }).then(applyReply);
+  void askFlowAssistant(text, { flow: st.flow, lang: st.lang, assets: st.assets }).then(applyReply);
 }
 
 const CHIPS: [string, string, string][] = [

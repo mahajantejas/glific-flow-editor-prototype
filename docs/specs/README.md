@@ -20,4 +20,4 @@ reached. Limits and wording that still need checking against WhatsApp or the bac
 | [issues.md](issues.md) | Checks while building |
 | [publish-and-revisions.md](publish-and-revisions.md) | Publishing, status, revisions, flow settings |
 | [import-export.md](import-export.md) | Import from and export to Glific flow files |
-| [variable-picker.md](variable-picker.md) | Variable picker (brief to be added) |
+| [variable-picker.md](variable-picker.md) | "Add saved info": the variable picker, with the product brief |

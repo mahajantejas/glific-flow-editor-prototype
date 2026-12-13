@@ -9,6 +9,8 @@ import { editorBridge } from '../FlowAssistant/FlowAssistant';
 import { VarChip } from '../NodeEditor/NodeEditor';
 import { RevisionList } from '../FlowPanels/FlowPanels';
 import { Drop, Icon, NodePicker, Pop } from '../../../components/UI/UI';
+import { SavedInfoText } from '../../../components/UI/SavedInfo';
+import { DeleteUsedStep } from './DeleteUsedStep';
 
 const CLIP = 'glific-flow-clipboard';
 const clipCount = () => { try { return (JSON.parse(localStorage.getItem(CLIP) || '[]') as any[]).length; } catch { return 0; } };
@@ -77,7 +79,7 @@ function AddNext({ open, setOpen, after, tip, hint, onPick }: { open: boolean; s
 const StepNode = memo(function StepNode({ id, selected }: { id: string; selected?: boolean }) {
   const node = useStore((s) => nodeOf(s.flow, id));
   const isStart = useStore((s) => s.flow.startId === id);
-  const remove = useStore((s) => s.removeNode);
+  const remove = useStore((s) => s.requestRemove);
   const assets = useStore((s) => s.assets);
   const [adding, setAdding] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -111,7 +113,7 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
           <button className="rounded p-0.5 hover:bg-white/25" onClick={(e) => { e.stopPropagation(); remove(id); }} data-tip={t('Delete step')} aria-label={t('Delete step')}><Icon name="Trash2" size={13} color="#fff" /></button>
         </span>
       </div>
-      <div className="px-2.5 pt-2 pb-2 text-[12.5px] leading-snug break-words text-ink/90">{d.summary(node.config)}</div>
+      <div className="px-2.5 pt-2 pb-2 text-[12.5px] leading-snug break-words text-ink/90"><SavedInfoText text={d.summary(node.config)} small /></div>
       {vars.length > 0 && <div className="mx-2.5 mb-2 flex flex-wrap items-center gap-1" data-testid="node-vars">{vars.slice(0, 2).map(([v, tip]) => <VarChip key={v} v={v} tip={tip} small />)}{vars.length > 2 && <span className="text-[10.5px] text-mute">+{vars.length - 2}</span>}</div>}
       {problems.length > 0 && <div className="mx-2.5 mb-2 flex items-center gap-1 rounded-md bg-amber/15 px-1.5 py-0.5 text-[11px] font-medium text-amber"><Icon name="TriangleAlert" size={11} />{t('Not finished: {{problem}}', { problem: problems[0] })}</div>}
       <div className="flex border-t border-line">
@@ -176,7 +178,7 @@ function Inner() {
   const flow = useStore((s) => s.flow);
   const selectedId = useStore((s) => s.selectedId);
   const focusTick = useStore((s) => s.focusTick);
-  const { select, addNode, connect, removeNode, commit, undo, redo, paste } = useStore.getState();
+  const { select, addNode, connect, requestRemove: removeNode, commit, undo, redo, paste } = useStore.getState();
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const [nodes, setNodes] = useState<Node[]>([]);
@@ -451,6 +453,7 @@ export function CanvasDirection() {
   return (
     <div className="h-full min-w-0 flex-1">
       <ReactFlowProvider><Inner /></ReactFlowProvider>
+      <DeleteUsedStep />
     </div>
   );
 }

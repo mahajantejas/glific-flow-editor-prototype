@@ -3,14 +3,15 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { getAssets } from './api'
+import { getAssets, getSampleContacts } from './api'
 import { loadFlow, startAutosave } from './services/FlowSync'
 import { useStore } from './store/FlowStore'
 
 if (import.meta.env.DEV) (window as any).__store = useStore
 
 // Load the organisation's data and the starting flow before the first render.
-useStore.setState({ assets: await getAssets() })
+const [assets, sampleContacts] = await Promise.all([getAssets(), getSampleContacts()])
+useStore.setState({ assets, sampleContacts, previewContactId: sampleContacts[0]?.id ?? null })
 useStore.setState({ flow: await loadFlow('registration') })
 startAutosave()
 

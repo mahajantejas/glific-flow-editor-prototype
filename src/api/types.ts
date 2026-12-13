@@ -44,6 +44,10 @@ export const emptyAssets = (): Assets => ({ assistants: [], collections: [], sta
 /** Asset lists that are plain names and can be added to by typing a new name in a picker. */
 export type NamedAssetKind = 'collections' | 'contactFields' | 'waGroupFields' | 'flows' | 'topics' | 'classifiers' | 'staff' | 'recipients';
 
+/* ---------- saved info ---------- */
+/** A contact to preview messages as. `fields` is keyed by the contact field's name; a missing key means the contact has no value. */
+export type SampleContact = { id: string; name: string; note: string; phone: string; language: string; fields: Record<string, string> };
+
 /* ---------- AI ---------- */
 export type MessageDraft = { text: string; buttons?: string[] };
 export type ReviewItem = { text: string; nodeId: string };

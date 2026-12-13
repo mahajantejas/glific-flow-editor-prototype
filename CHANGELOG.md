@@ -2,6 +2,23 @@
 
 One entry per tagged version, describing what changed in the design. Newest first.
 
+## Unreleased: variable picker
+
+Waiting for review. This becomes `v0.3-variable-picker` once merged.
+
+- Contact details and answers now appear in a text as named chips ("Name", "Village") in place of
+  `@contact.name`. Type `@`, or press "Add saved info", to pick one from a searchable list with an example
+  value beside each.
+- Each chip can be given a fallback ("If it doesn't exist, send this instead") and, for answers with rules, a
+  choice between what the contact typed and the option it matched.
+- The list greys out answers that are asked later in the flow, and warns when an answer may be missing
+  because some paths skip the question.
+- "Preview as" lets a message be previewed as a contact with details missing, so an empty value is seen
+  before a real contact sees it.
+- If a step is deleted or renamed, messages that use its answer are kept in step: renamed answers update
+  everywhere, and a deleted one turns its chips red and stops the flow from being published.
+- People who prefer the old way can switch any field to plain text with the code button.
+
 ## v0.2-structured
 
 Nothing changed in the design. The app looks and behaves the same as v0.1-baseline.
