@@ -29,7 +29,7 @@
 - Each step shows what it saves and an example of using it later.
 
 ## Acceptance criteria
-1. Every step with Success / Failure paths flags an unconnected Failure path in Issues.
+1. Every step with Success / Failure paths flags an unconnected Failure path in the readiness panel.
 2. A function step exports as a `call_webhook` action with method `FUNCTION` and a JSON body built from its
    fields.
 3. Creating an AI assistant inline selects it in the step without leaving the editor.

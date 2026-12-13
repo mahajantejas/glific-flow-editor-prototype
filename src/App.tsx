@@ -1,72 +1,84 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from 'i18next';
 import { Assistant } from './containers/Flow/FlowAssistant/FlowAssistant';
 import { CanvasDirection } from './containers/Flow/FlowCanvas/FlowCanvas';
-import { validate } from './common/FlowEngine';
 import { NodeEditor } from './containers/Flow/NodeEditor/NodeEditor';
 import { useStore } from './store/FlowStore';
-import { Phone } from './components/simulator/Simulator';
-import { loadFlow } from './services/FlowSync';
-import type { SampleFlowId } from './api/types';
-import { exportFlow, FlowSettings, ImportDialog, IssuesPanel, PublishDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
+import { type Sheet } from './store/FlowStore';
+import { endTry, Phone } from './components/simulator/Simulator';
+import { exportFlow, FlowSettings, ImportDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
+import { FlowList } from './containers/FlowList/FlowList';
+import { GoLiveSheet, KeywordList, ShareSheet } from './containers/Flow/Publish/GoLive';
+import { ProtoMenu } from './containers/Flow/Publish/ProtoMenu';
+import { ReadinessPanel } from './containers/Flow/Publish/ReadinessPanel';
+import { LiveBar, MainButton, NotificationList, ProposalBar, StatusPill, Toasts } from './containers/Flow/Publish/StatusBar';
+import { TrySheet } from './containers/Flow/Publish/TrySheet';
+import { DeleteSheet, DiscardSheet, TurnOffSheet, UpdateSheet, VersionsSheet } from './containers/Flow/Publish/UpdateSheet';
+import { useBackgroundScenarios } from './containers/Flow/Publish/useJourney';
 import glificMark from './assets/images/glific-mark.png';
-import { Button, Chip, Icon, Pop } from './components/UI/UI';
+import { Chip, Dialog, Icon, Pop } from './components/UI/UI';
 
 function Header() {
   const flow = useStore((s) => s.flow);
-  const phone = useStore((s) => s.phone);
-  const published = useStore((s) => s.published);
+  const status = useStore((s) => s.pub.status);
+  const versions = useStore((s) => s.pub.versions.length);
   const set = useStore((s) => s.set);
   const [more, setMore] = useState(false);
-  const [dlg, setDlg] = useState<'settings' | 'translate' | 'publish' | 'import' | null>(null);
-  const load = async (id: SampleFlowId) => { const f = await loadFlow(id); useStore.setState({ flow: f, past: [], future: [], revisions: [], selectedId: null, published: null, chat: [] }); setMore(false); };
-  const publishedAt = useStore((s) => s.publishedAt);
-  const side = useStore((s) => s.side);
-  const lang = useStore((s) => s.lang);
-  const assets = useStore((s) => s.assets);
-  const issues = useMemo(() => validate(flow, lang, assets).length, [flow, lang, assets]);
-  const dirty = published !== flow;
-  const when = publishedAt ? new Date(publishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  const status = !published ? { c: '#6b7280', bg: '#eef0ee', t: t('Draft'), s: t('Never published') } : dirty ? { c: '#d97706', bg: '#fdf3e3', t: t('Unpublished changes'), s: t('Live version is from {{when}}', { when }) } : { c: '#119656', bg: '#e3f3ea', t: t('Published'), s: t('Live since {{when}}', { when }) };
+  const sheet = (id: Sheet, arg: any = null) => () => { set({ sheet: id, sheetArg: arg }); setMore(false); };
+  const everLive = status === 'live' || status === 'off';
+  const items: ([string, () => void, string?] | null)[] = [
+    everLive ? [t('Share and start'), sheet('share'), 'menu-share'] : null,
+    [versions ? t('Version history ({{n}})', { n: versions }) : t('Version history'), sheet('versions'), 'menu-versions'],
+    [t('Flow settings'), sheet('settings'), 'menu-settings'],
+    status === 'live' ? [t('Turn off'), sheet('turn_off'), 'menu-turn-off'] : status === 'off' ? [t('Turn on'), sheet('turn_off', { on: true }), 'menu-turn-on'] : null,
+    [t('Delete flow'), sheet('delete'), 'menu-delete'],
+    ['—', () => {}],
+    [t('Import flow from Glific…'), sheet('import')],
+    [t('Export flow'), () => { exportFlow(); setMore(false); }],
+  ];
   return (
-    <div className="flex h-[58px] shrink-0 items-center gap-2 border-b border-line bg-page px-3">
-      <button className="ib" aria-label={t('Back to flows')}><Icon name="ChevronLeft" size={18} /></button>
-      <button className="min-w-0 text-left" onClick={() => setDlg('settings')} data-tip={t('Flow settings')}>
-        <div className="flex items-center gap-1.5 truncate text-[15px] font-semibold">{flow.name}<Icon name="Settings2" size={13} className="text-mute" /></div>
+    <div className="flex min-h-[58px] shrink-0 flex-wrap items-center gap-2 border-b border-line bg-page px-3 py-1.5">
+      <button className="ib" aria-label={t('Back to flows')} onClick={() => set({ page: 'flows' })} data-testid="back-to-flows"><Icon name="ChevronLeft" size={18} /></button>
+      <button className="min-w-0 text-left" onClick={sheet('settings')} data-tip={t('Flow settings')}>
+        <div className="flex items-center gap-1.5 truncate text-[15px] font-semibold" data-testid="flow-name">{flow.name}<Icon name="Settings2" size={13} className="text-mute" /></div>
         <div className="truncate text-[11.5px] text-mute">{t('Keywords: {{keywords}}', { keywords: flow.keywords || t('none') })}</div>
       </button>
       <Chip size="sm" variant="soft" color="success">{flow.channel}</Chip>
-      <div className="ml-2 flex items-center gap-2 rounded-full py-1 pr-3 pl-2.5" style={{ background: status.bg }} data-testid="status">
-        <span className="h-2.5 w-2.5 rounded-full" style={{ background: status.c }} />
-        <span className="text-[13px] font-semibold" style={{ color: status.c }}>{status.t}</span>
-        <span className="text-[12px] text-ink/70">{status.s}</span>
-      </div>
+      <StatusPill />
       <div className="flex-1" />
+      <ProtoMenu />
       <div className="relative">
-        <Button size="sm" variant="tertiary" onPress={() => setMore(!more)}>{t('More')}<Icon name="ChevronDown" size={13} /></Button>
+        <button className="btn-plain !min-h-9 !px-2 !text-[13px]" onClick={() => setMore(!more)} aria-expanded={more} data-testid="flow-menu">{t('More')}<Icon name="ChevronDown" size={13} /></button>
         <Pop open={more} onClose={() => setMore(false)} className="top-full right-0 mt-1 w-56">
-          {[
-            [t('Import flow from Glific…'), () => { setDlg('import'); setMore(false); }],
-            [t('Export flow'), () => { exportFlow(); setMore(false); }],
-            [t('Reset flow count'), () => setMore(false)],
-            [t('Share Responder Link'), () => setMore(false)],
-            ['—', null],
-            [t('Load sample: Registration'), () => load('registration')],
-            [t('Load sample: large survey'), () => load('large-survey')],
-            [t('Start with an empty flow'), () => load('empty')],
-          ].map(([label, fn], i) => (fn ? <button key={i} className="block w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={fn as any}>{label as string}</button> : <div key={i} className="my-1 border-t border-line" />))}
+          {items.map((it, i) => (!it ? null : it[0] === '—' ? <div key={i} className="my-1 border-t border-line" /> : <button key={i} className="block min-h-9 w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={it[1]} data-testid={it[2]}>{it[0]}</button>))}
         </Pop>
       </div>
-      <Button size="sm" variant={side === 'issues' ? 'secondary' : 'outline'} onPress={() => set({ side: side === 'issues' ? null : 'issues' })} data-testid="issues-btn"><Icon name="ShieldAlert" size={14} />{t('Issues')}{issues > 0 && <span className="rounded-full bg-amber px-1.5 text-[10.5px] leading-[16px] font-semibold text-white">{issues}</span>}</Button>
-      <Button size="sm" variant="outline" onPress={() => setDlg('translate')} data-testid="translate-btn"><Icon name="Languages" size={14} />{t('Translate')}</Button>
-      <Button size="sm" variant="outline" onPress={() => set({ phone: !phone })} data-testid="preview">{phone ? t('Hide preview') : t('Preview')}</Button>
-      <Button size="sm" isDisabled={!!published && !dirty} onPress={() => setDlg('publish')} data-testid="publish">{published ? (dirty ? t('Publish changes') : t('Published')) : t('Publish')}</Button>
-      {dlg === 'settings' && <FlowSettings onClose={() => setDlg(null)} />}
-      {dlg === 'translate' && <TranslateDialog onClose={() => setDlg(null)} />}
-      {dlg === 'publish' && <PublishDialog onClose={() => setDlg(null)} />}
-      {dlg === 'import' && <ImportDialog onClose={() => setDlg(null)} />}
+      <button className="btn-quiet" onClick={sheet('translate')} data-testid="translate-btn"><Icon name="Languages" size={14} />{t('Translate')}</button>
+      <MainButton />
     </div>
   );
+}
+
+/** The one dialog that is open. Any surface can open any of them by setting `sheet`. */
+function Sheets() {
+  const sheet = useStore((s) => s.sheet);
+  const set = useStore((s) => s.set);
+  const close = () => set({ sheet: null, sheetArg: null });
+  switch (sheet) {
+    case 'try': return <TrySheet onClose={close} />;
+    case 'go_live': return <GoLiveSheet onClose={close} />;
+    case 'share': return <ShareSheet onClose={close} />;
+    case 'update': return <UpdateSheet onClose={close} />;
+    case 'versions': return <VersionsSheet onClose={close} />;
+    case 'turn_off': return <TurnOffSheet onClose={close} />;
+    case 'delete': return <DeleteSheet onClose={close} />;
+    case 'discard': return <DiscardSheet onClose={close} />;
+    case 'settings': return <FlowSettings onClose={close} />;
+    case 'translate': return <TranslateDialog onClose={close} />;
+    case 'import': return <ImportDialog onClose={close} />;
+    case 'keywords': return <Dialog open onClose={close} title={t('All keywords')}><KeywordList /></Dialog>;
+    default: return null;
+  }
 }
 
 type NavItem = { icon: string; id: string; label: string; badge?: number };
@@ -128,10 +140,21 @@ const GLOBAL_BOTTOM: RailItem[] = [{ icon: 'BookOpen', id: 'Guides', label: t('G
 function GlobalRail() {
   const side = useStore((s) => s.side);
   const set = useStore((s) => s.set);
+  const unread = useStore((s) => s.notifications.length);
+  const [bell, setBell] = useState(false);
   // the assistant is reachable from every page, so it opens from this rail
   const btn = ({ icon, id, label, badge, badgeColor, dot }: RailItem) => {
     const ai = id === 'Glific AI';
     const on = ai && side === 'assistant';
+    if (id === 'Notifications') return (
+      <div key={id} className="relative">
+        <button className="ib tip-l relative !h-9 !w-9 !text-ink/70" aria-label={unread ? t('{{label}}, {{badge}} new', { label, badge: unread }) : label} aria-expanded={bell} onClick={() => setBell(!bell)} data-tip={label} data-testid="global-Notifications">
+          <Icon name={icon} size={19} />
+          {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[15px] rounded-full bg-brand px-1 text-center text-[9.5px] leading-[15px] font-semibold text-white">{unread}</span>}
+        </button>
+        <NotificationList open={bell} onClose={() => setBell(false)} />
+      </div>
+    );
     return (
     <button key={id} className={`ib tip-l relative !h-9 !w-9 ${ai ? (on ? '!rounded-xl !bg-ink !text-white shadow-sm' : '!rounded-xl !bg-brand !text-white shadow-sm hover:brightness-95') : '!text-ink/70'}`} aria-label={badge ? t('{{label}}, {{badge}} new', { label, badge }) : label} aria-pressed={ai ? on : undefined} onClick={ai ? () => set({ side: on ? null : 'assistant' }) : undefined} data-tip={ai ? (on ? t('Close AI chat') : t('Open AI chat')) : label} data-testid={`global-${id}`}>
       <Icon name={icon} size={19} />
@@ -168,8 +191,9 @@ function LangBar() {
 
 export default function App() {
   const side = useStore((s) => s.side);
-  const phone = useStore((s) => s.phone);
-  const set = useStore((s) => s.set);
+  const tryRun = useStore((s) => s.tryRun);
+  const page = useStore((s) => s.page);
+  useBackgroundScenarios();
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) {
@@ -185,17 +209,24 @@ export default function App() {
     <div className="flex h-full bg-[#f3f4f2]">
       <AppMenu />
       <div className="my-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-page shadow-sm">
-        <Header />
-        <LangBar />
-        <div className="flex min-h-0 flex-1">
-          <CanvasDirection />
-          {phone && <Phone onClose={() => set({ phone: false })} />}
-          {side === 'assistant' && <Assistant />}
-          {side === 'issues' && <IssuesPanel />}
-        </div>
+        {page === 'flows' ? <FlowList /> : (
+          <>
+            <Header />
+            <LiveBar />
+            <LangBar />
+            <div className="flex min-h-0 flex-1">
+              <div className="relative flex min-w-0 flex-1"><CanvasDirection /><ProposalBar /></div>
+              {tryRun && <Phone onClose={endTry} />}
+              {side === 'assistant' && <Assistant />}
+              {side === 'readiness' && <ReadinessPanel />}
+            </div>
+          </>
+        )}
       </div>
       <GlobalRail />
-      <NodeEditor />
+      {page === 'editor' && <NodeEditor />}
+      <Sheets />
+      <Toasts />
     </div>
   );
 }

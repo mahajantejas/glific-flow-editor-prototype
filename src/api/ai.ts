@@ -2,7 +2,7 @@
 // so the interface behaves as it will with a live model. docs/integration-notes.md says what each stands in for.
 // Proposed changes always come back as edit operations (add / update / connect / remove), the same ones
 // a live model would emit, so the scripts can be replaced without changing the interface.
-import { explain, reachable, validate, type Issue } from '../common/FlowEngine';
+import { explain, reachable } from '../common/FlowEngine';
 import { makeNode, uid, type AiOp, type Flow } from '../common/FlowModel';
 import { DEFS, isReq, isRouter, type Rule } from '../common/StepRegistry';
 import registration from '../fixtures/flows/registration.json';
@@ -54,17 +54,17 @@ export async function translateTexts(texts: string[], lang: string): Promise<str
   return texts.map((s) => fakeTranslate(s, lang));
 }
 
-/** A proposed repair for one issue from the checker, or null when there is nothing to propose. */
-export async function suggestFix(issue: Issue, flow: Flow): Promise<FixProposal | null> {
-  const n = flow.nodes.find((x) => x.id === issue.nodeId);
+/** A proposed repair for one finding from the checks, or null when there is nothing to propose. */
+export async function suggestFix(fix: 'synonyms' | 'other', nodeId: string, flow: Flow): Promise<FixProposal | null> {
+  const n = flow.nodes.find((x) => x.id === nodeId);
   if (!n) return null;
-  if (issue.fix === 'synonyms') {
+  if (fix === 'synonyms') {
     const rules = (n.config.rules as Rule[]).map((r) => {
       const v = r.value.trim().toLowerCase();
       return v === 'yes' ? { ...r, value: 'yes y haan ha ok हाँ' } : v === 'no' ? { ...r, value: 'no n nahi nahin नहीं' } : r;
     });
     return { ops: [{ op: 'update', id: n.id, config: { rules } }], label: 'AI: accept common ways of saying yes and no', text: `I widened the rules on “${DEFS[n.type].title}” so that replies like “y”, “haan” or “ok” count as Yes, and “n” or “nahi” count as No. The step is marked on the flow: keep or discard it there.` };
-  } else if (issue.fix === 'other') {
+  } else if (fix === 'other') {
     const fb = makeNode('send_msg', n.x + 600, n.y, { text: 'Sorry, I did not understand that. Please reply again.' });
     fb.exits[0].to = n.id;
     return { ops: [{ op: 'add', node: fb }, { op: 'connect', from: n.id, exit: 'Other', to: fb.id }], label: 'AI: handle replies that match no rule', text: 'Replies that match no rule used to end the conversation silently. I added a short “please reply again” message on the Other path that loops back to the question. Keep or discard it on the flow.' };
@@ -80,8 +80,8 @@ export async function askFlowAssistant(text: string, { flow, lang, assets }: { f
     const { ops, review } = buildOps(flow);
     return { text: `I added ${ops.filter((o) => o.op === 'add').length} steps: a baby-age question with a retry for unclear replies, saving the answer to the contact, logging the registration to your sheet, and handing over to the weekly tips flow. Nothing is final: each new step is dashed until you keep or discard it.`, card: { kind: 'review', review } , ops, opsLabel: 'AI: built the next part of the flow', focusNodeId: (ops.find((o) => o.op === 'add') as any)?.node.id };
   } else if (/check|problem|issue|error|wrong|fix|review|stuck/.test(t)) {
-    const issues = validate(flow, lang, assets);
-    return { text: issues.length ? `I found ${issues.length} thing${issues.length > 1 ? 's' : ''} to look at before you publish. Select one to jump to it; where I can, I will propose a fix.` : 'I checked every step and path and found nothing to fix. Try a run in the preview before publishing.', card: { kind: 'issues', issues }  };
+    void lang; void assets;
+    return { text: 'I opened the readiness panel. It lists what must be fixed before going live, and what is worth a look. Select a row and I will show you the step; where I can, I will propose a fix.', openReadiness: true };
   } else if (/explain|summar|what does|handover|document/.test(t)) {
     return { text: `“${flow.name}” in plain words:`, card: { kind: 'explain', lines: explain(flow) }  };
   } else if (/translat|hindi|marathi/.test(t)) {

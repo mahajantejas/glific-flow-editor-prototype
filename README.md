@@ -63,8 +63,8 @@ src/
   fixtures/     Sample data the mock answers from. Only src/api imports it.
   common/       StepRegistry (every step's fields, help, checks), FlowModel (types), FlowEngine (checks, preview, layout),
                 SavedInfo (what a step can refer to), constants (wording still being decided)
-  services/     GlificFlowJson (to and from Glific flow JSON), FlowSync (load, autosave, publish)
-  store/        FlowStore: the editor's state, undo history and revisions
+  services/     GlificFlowJson (to and from Glific flow JSON), FlowSync (load, autosave, make live), Journey (what the journey-to-live buttons do), Persist (keeps the draft across reloads)
+  store/        FlowStore: the editor's state, undo and draft history, and where the flow is on its way to live
   components/   UI primitives, the phone simulator
   containers/   Flow (canvas, step editor, assistant, panels), HSM (template manager)
   i18n/         UI copy: en/en.json, keyed by the English sentence
@@ -101,14 +101,16 @@ CONTRIBUTING.md         Branches, reviews, tags, publishing
 | Inline create: interactive message, template, assistant | `NodeEditor` (`Inline`) | Ready to port | No window on top of a window |
 | Template manager: browse, create, submit, status, languages | `containers/HSM/TemplateManager` | Ready to port | [spec](docs/specs/templates.md). Approve / Reject buttons and the library are demo only |
 | AI assistant side panel, keep or discard changes | `containers/Flow/FlowAssistant`, `FlowCanvas` | Interaction reference only | Scripted. The reply shape in `src/api/types.ts` is the contract to keep. [spec](docs/specs/assistant.md) |
-| Issues panel and checks | `FlowPanels`, `common/FlowEngine.ts` | Ready to port | Where the rules live (browser or backend) is an open question. [spec](docs/specs/issues.md) |
+| Readiness panel and checks | `containers/Flow/Publish/ReadinessPanel.tsx`, `common/Publish.ts` | Ready to port | Where the rules live (browser or backend) is an open question. [spec](docs/specs/publish-journey.md) |
 | Translate dialog, language bar, out-of-date flags | `FlowPanels`, `App.tsx` | Ready to port | Translations are placeholders; CSV not built. [spec](docs/specs/translation.md) |
-| Publish dialog and status | `FlowPanels`, `App.tsx` | Ready to port | [spec](docs/specs/publish-and-revisions.md) |
-| Revisions list | `FlowPanels` | Interaction reference only | Shows this session's history, not saved revisions |
+| Status pill, main button, go-live, update and version sheets | `containers/Flow/Publish`, `common/Publish.ts` | Ready to port | Backend behind them is mocked in `api/publish.ts`. [spec](docs/specs/publish-journey.md) |
+| Try sheet: WhatsApp code, invitations, scenarios, AI review | `containers/Flow/Publish/TrySheet.tsx`, `ReadinessPanel.tsx` | Interaction reference only | All scripted |
+| Flows list | `containers/FlowList` | Interaction reference only | Rows are sample data |
+| Draft history | `FlowPanels` | Interaction reference only | Kept in the browser, not saved revisions |
 | Flow settings | `FlowPanels` | Ready to port | Keyword clash check uses three sample words |
 | Import and export dialogs | `FlowPanels`, `services/GlificFlowJson.ts` | Ready to port | [spec](docs/specs/import-export.md) |
 | Glific flow JSON converter | `services/GlificFlowJson.ts` | Interaction reference only | See "Flow data" below for what it does not cover |
-| Phone preview, skins, logs panel | `components/simulator` | Interaction reference only | Runs a simplified engine in the browser. [spec](docs/specs/preview.md) |
+| Chat for trying a draft, skins, logs panel | `components/simulator` | Interaction reference only | Runs a simplified engine in the browser. [spec](docs/specs/preview.md) |
 | Header | `App.tsx` | Ready to port | |
 | Left navigation, wallet, organisation | `App.tsx` | Placeholder | Static, from a screenshot of the new home design |
 | Right rail | `App.tsx` | Placeholder | Only the assistant button works |

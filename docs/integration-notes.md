@@ -81,7 +81,7 @@ Not behind the api:
   validation) are fields on the flow record in Glific (`updateFlow`). Here they ride along under
   `_ui.editor` in the file.
 
-❓ **Publish errors.** `publishFlow` can return blocking errors with a `nodeUuid`. The Publish dialog shows the
+❓ **Publish errors.** `publishFlow` can return blocking errors with a `nodeUuid`. The go-live sheet would show the
 editor's own checks and does not yet show what the backend returns. Step uuids are stable, so backend errors
 can be pointed at the right step.
 
@@ -103,9 +103,9 @@ attachment prefixes for "Upload Attachment" and "Expression" were inferred from 
 ❓ **Autosave cadence.** The prototype saves 800 ms after the last change. Is one revision per pause
 acceptable for revision history?
 
-❓ **Checks.** The Issues panel runs its own checks in the browser (`validate` in `src/common/FlowEngine.ts`).
+❓ **Checks.** The readiness panel runs its own checks in the browser (`checkFlow` in `src/common/Publish.ts`).
 The backend returns its own list on publish. Should the live checks call the backend, mirror its rules in
-the browser, or both? The prototype's rules are listed in `docs/specs/issues.md`.
+the browser, or both? The prototype's rules are the check codes in section 5 of `docs/specs/publish-journey.md`.
 
 ❓ **Preview.** The phone preview runs the flow in the browser (`stepSim` in `src/common/FlowEngine.ts`), with
 a simplified reading of expressions. The current product runs the real engine through the simulator contact
@@ -142,6 +142,28 @@ for `_ui.editor` in general.
 
 ❓ **Checks.** The backend's publish check should also reject a reference to a contact field or result that does
 not exist, so the block does not depend on the browser.
+
+## Journey to live (`src/api/publish.ts`)
+
+Everything the journey needs from the backend comes through this one file, with sample data behind it.
+
+| Function | What it stands in for |
+|---|---|
+| `getFlowRows`, `getLiveKeywords` | The flows list, and which keywords already start a live flow |
+| `createTryCode`, `sendDraftToMyWhatsApp` | Running a draft for one number without a keyword |
+| `getTesters`, `inviteTesters`, `waitForTester` | Inviting staff to try a draft and collecting their notes |
+| `proposeScenarios`, `runScenarios` | Saved conversations, proposed by AI and replayed against the draft |
+| `AI_PASSES`, `reviewPass`, `proposeReplyFixes` | The six AI review passes and "Fix all with AI" |
+| `testWebhook`, `estimateSend`, `getSinceUpdating` | Webhook "Test now", cost of a send, figures after an update |
+
+Making a flow live still goes through `publishFlow` in `src/api/flows.ts` (called by `makeLive` in
+`src/services/FlowSync.ts`). Versions, the draft and try records live in the store's `pub` slice and in the
+browser's local storage; in production they belong to the backend.
+
+❓ **Open questions.** Six, each marked `TODO(engineering)` in the code and listed in
+[specs/publish-journey.md](specs/publish-journey.md): drafts on WhatsApp for specific numbers, contacts in the
+middle of a flow at an update, flagging test runs, template status events, restoring an old version as live,
+and the cause of lost draft changes.
 
 ## AI (`src/api/ai.ts`)
 
