@@ -35,10 +35,10 @@ export function changedSteps(s: S = useStore.getState()): Set<string> {
 }
 
 /* ---------- the action bar ---------- */
-/** Review: open the panel at the top. Publish: open the same panel at its publish block. */
+/** Review opens the Review panel (checks, AI test). Publish opens the Publish panel (publish buttons, live and test version). */
 export function openReview(block: 'top' | 'ai' | 'publish' | 'test' = 'top') {
   const st = useStore.getState();
-  st.set({ side: 'review', reviewFocus: { block, tick: st.reviewFocus.tick + 1 } });
+  st.set({ side: block === 'publish' || block === 'test' ? 'publish' : 'review', reviewFocus: { block, tick: st.reviewFocus.tick + 1 } });
 }
 /** Preview draft always runs the draft, errors included. */
 export function previewDraft() {

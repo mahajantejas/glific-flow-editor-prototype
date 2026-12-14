@@ -11,7 +11,7 @@ import { FlowList } from './containers/FlowList/FlowList';
 import { ActionBar, NotificationList, ProposalBar, SaveState, Toasts, ViewingBar } from './containers/Flow/Publish/ActionBar';
 import { ProtoMenu } from './containers/Flow/Publish/ProtoMenu';
 import { DeleteSheet, KeywordList, PublishLiveSheet, PublishTestSheet, ShareSheet } from './containers/Flow/Publish/PublishSheets';
-import { ReviewPanel } from './containers/Flow/Publish/ReviewPanel';
+import { PublishPanel, ReviewPanel } from './containers/Flow/Publish/ReviewPanel';
 import { VersionHistory } from './containers/Flow/Publish/VersionHistory';
 import glificMark from './assets/images/glific-mark.png';
 import { Chip, Dialog, Icon, Pop } from './components/UI/UI';
@@ -209,6 +209,7 @@ export default function App() {
               {tryRun && <Phone key={tryRun.kind} onClose={() => useStore.getState().set({ tryRun: null })} />}
               {side === 'assistant' && <Assistant />}
               {side === 'review' && <ReviewPanel />}
+              {side === 'publish' && <PublishPanel />}
               {side === 'versions' && <VersionHistory />}
             </div>
           </>

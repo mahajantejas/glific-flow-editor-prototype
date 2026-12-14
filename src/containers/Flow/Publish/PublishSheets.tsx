@@ -111,7 +111,9 @@ export function ShareActions({ stacked }: { stacked?: boolean } = {}) {
   const notify = useStore((s) => s.notify);
   const live = pub.liveVersion?.definition;
   const name = live?.name ?? fs.name;
-  const kw = live ? keywordsOf(live)[0] : undefined;
+  const kws = live ? keywordsOf(live) : [];
+  const [picked, setPicked] = useState('');
+  const kw: string | undefined = kws.includes(picked) ? picked : kws[0];
   const link = kw ? shareLinkFor(fs.channel, kw) : '';
   const [done, setDone] = useState('');
   const [mode, setMode] = useState<'qr' | 'send' | null>(null);
@@ -136,6 +138,18 @@ export function ShareActions({ stacked }: { stacked?: boolean } = {}) {
   return (
     <div data-testid="share-actions">
       {!kw && <p className="mb-3 rounded-xl border border-[#f0cf9a] bg-[#fdf3e3] px-3 py-2 text-[13px] text-[#92400e]" data-testid="no-keyword">{t('This flow has no keyword, so there is no link or QR code for it. Start it by sending it to a collection.')}</p>}
+      {kws.length > 1 && (
+        <fieldset className="mb-2.5" data-testid="share-keywords">
+          <legend className="lbl">{t('Keyword for the link and QR code')}</legend>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup">
+            {kws.map((k) => (
+              <label key={k} className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[13px] font-medium ${k === kw ? 'border-[#0c7742] bg-[#f1f8f4] shadow-[inset_0_0_0_1px_#0c7742]' : 'border-[#cfd4d0] bg-white'}`}>
+                <input type="radio" className="accent-[#0c7742]" name={`share-kw-${stacked ? 'panel' : 'sheet'}`} checked={k === kw} onChange={() => { setPicked(k); setDone(''); }} data-testid={`share-kw-${k}`} />{k}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div className={`grid gap-2 ${stacked ? '' : 'sm:grid-cols-3'}`}>
         {card('copy', 'Link', t('Copy link'), kw ? opens : t('Needs a keyword'), () => { navigator.clipboard?.writeText(link).catch(() => {}); setDone(t('Link copied.')); }, !kw)}
         {card('qr', 'QrCode', t('Download QR code'), kw ? t('For posters and handouts') : t('Needs a keyword'), () => setMode('qr'), !kw)}

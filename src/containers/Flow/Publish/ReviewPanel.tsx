@@ -134,7 +134,7 @@ function Publish({ innerRef }: { innerRef: React.Ref<HTMLElement> }) {
   const noTest = n > 0 ? '' : sameAsTest(fs) ? t('The draft is the same as test version {{n}}.', { n: fs.testVersion!.number }) : '';
   const noLive = n > 0 ? '' : plan.from === 'none' ? t('The draft is the same as the live version.') : '';
   return (
-    <Block title={t('Publish')} testid="publish-block" innerRef={innerRef}>
+    <Block title={t('Publish this draft')} testid="publish-block" innerRef={innerRef}>
       {n > 0 && (
         <p className="mb-2 flex flex-wrap items-center gap-x-2 rounded-xl bg-[#fdecec] px-2.5 py-1 text-[13px] font-medium text-[#b42318]" role="status" data-testid="fix-nudge">
           <Icon name="OctagonAlert" size={15} className="shrink-0" />
@@ -213,32 +213,70 @@ function TestVersion({ innerRef }: { innerRef: React.Ref<HTMLElement> }) {
   );
 }
 
+const Shell = ({ title, sub, testid, onClose, closeLabel, scroller, children, footer }: { title: string; sub: string; testid: string; onClose: () => void; closeLabel: string; scroller: React.Ref<HTMLDivElement>; children: React.ReactNode; footer?: React.ReactNode }) => (
+  <aside className="flex h-full w-[360px] shrink-0 flex-col border-l border-line bg-page" aria-label={title} data-testid={testid}>
+    <div className="flex items-start gap-2 border-b border-line bg-white px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <div className="mt-0.5 text-[12px] leading-snug text-mute">{sub}</div>
+      </div>
+      <button className="ib !h-11 !w-11" onClick={onClose} aria-label={closeLabel}><Icon name="X" size={16} /></button>
+    </div>
+    <div ref={scroller} className="min-h-0 flex-1 overflow-auto p-3">{children}</div>
+    {footer}
+  </aside>
+);
+
+/** Review: what the checks found and the optional AI test. Publishing has its own panel, one press away at the bottom. */
 export function ReviewPanel() {
-  const { fs } = useJourney();
+  const { mustFix } = useJourney();
   const set = useStore((s) => s.set);
   const focus = useStore((s) => s.reviewFocus);
   const scroller = useRef<HTMLDivElement>(null);
-  const blocks = { ai: useRef<HTMLElement>(null), publish: useRef<HTMLElement>(null), test: useRef<HTMLElement>(null) };
+  const ai = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (focus.block === 'top') scroller.current?.scrollTo({ top: 0 });
-    else blocks[focus.block].current?.scrollIntoView({ block: 'start' });
+    if (focus.block === 'ai') ai.current?.scrollIntoView({ block: 'start' });
+    else scroller.current?.scrollTo({ top: 0 });
+  }, [focus.tick]); // eslint-disable-line
+  const n = groupFindings(mustFix).length;
+  return (
+    <Shell title={t('Review')} sub={t('Only “Must fix” items stop publishing. Everything else can be skipped.')} testid="review-panel" closeLabel={t('Close Review')} scroller={scroller} onClose={() => set({ side: null, highlight: null })}
+      footer={
+        <div className="border-t border-line bg-white p-3" data-testid="review-next">
+          <p className={`mb-1.5 text-[12.5px] ${n ? 'font-medium text-[#b42318]' : 'text-[#0b5c34]'}`} role="status">{n === 0 ? t('Nothing stops you from publishing.') : n === 1 ? t('Fix 1 item before publishing') : t('Fix {{n}} items before publishing', { n })}</p>
+          <button className="btn-quiet w-full" onClick={() => openReview('publish')} data-testid="to-publish">{t('Publish')}<Icon name="ArrowRight" size={14} /></button>
+        </div>
+      }>
+      <Checks onNudge={() => openReview('ai')} />
+      <AiTest innerRef={ai} />
+    </Shell>
+  );
+}
+
+/** Publish: the two publish buttons, then the live version with its share options and the test version with its link. */
+export function PublishPanel() {
+  const { fs, mustFix, checkedAt } = useJourney();
+  const set = useStore((s) => s.set);
+  const focus = useStore((s) => s.reviewFocus);
+  const scroller = useRef<HTMLDivElement>(null);
+  const publish = useRef<HTMLElement>(null);
+  const test = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focus.block === 'test') test.current?.scrollIntoView({ block: 'start' });
+    else scroller.current?.scrollTo({ top: 0 });
   }, [focus.tick]); // eslint-disable-line
   return (
-    <aside className="flex h-full w-[360px] shrink-0 flex-col border-l border-line bg-page" aria-label={t('Review')} data-testid="review-panel">
-      <div className="flex items-start gap-2 border-b border-line bg-white px-3 py-2.5">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold">{t('Review')}</h2>
-          <div className="mt-0.5 text-[12px] leading-snug text-mute">{t('Only “Must fix” items stop publishing. Everything else can be skipped.')}</div>
-        </div>
-        <button className="ib !h-11 !w-11" onClick={() => set({ side: null, highlight: null })} aria-label={t('Close Review')}><Icon name="X" size={16} /></button>
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto p-3">
-        <Checks onNudge={() => openReview('ai')} />
-        <AiTest innerRef={blocks.ai} />
-        <Publish innerRef={blocks.publish} />
-        {fs.liveVersion && <LiveVersion />}
-        {fs.testVersion && <TestVersion innerRef={blocks.test} />}
-      </div>
-    </aside>
+    <Shell title={t('Publish')} sub={t('Choose who gets this draft: your team, or your end users.')} testid="publish-panel" closeLabel={t('Close Publish')} scroller={scroller} onClose={() => set({ side: null })}>
+      {mustFix.length === 0 && (
+        <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#e3f3ea] px-2.5 py-1 text-[13px] text-[#0b5c34]" role="status" data-testid="publish-checks">
+          <Icon name="CircleCheck" size={16} className="shrink-0" />
+          <span className="flex-1"><span className="font-semibold">{t('Checks passed · no known errors')}</span><span className="block text-[12px]">{t('Last checked {{time}}', { time: clockTime(checkedAt) })}</span></span>
+          <button className="btn-plain" onClick={() => openReview('top')} data-testid="open-review">{t('Review')}</button>
+        </p>
+      )}
+      <Publish innerRef={publish} />
+      {fs.liveVersion && <LiveVersion />}
+      {fs.testVersion && <TestVersion innerRef={test} />}
+    </Shell>
   );
 }

@@ -46,6 +46,8 @@ design question.
 | 39 | The AI test only lists suggestions, in the Glific AI panel. No apply buttons, no "Fix all with AI". | This iteration the AI never changes the flow. |
 | 40 | Going back makes the earlier version live again under its own number. | "Version 3 is live" is easier to follow than a version 6 that is a copy of 3. |
 | 41 | Removed with the old journey: turning a live flow off, going live automatically when a template is approved, discarding a draft. | Out of scope for this iteration; a person presses publish. |
+| 42 | Review and Publish are two panels in the same place: Review holds checks and the AI test, Publish holds the publish buttons, the live version's share options and the test version's link. | With everything in one panel, pressing "Publish" landed in the middle of a long list and the publish options were hard to find. |
+| 43 | Draft history is part of Version history (inside the Draft card), not a toolbar button. | Two histories in two places raised the question of which one to look in. |
 
 ## Declined for now
 
