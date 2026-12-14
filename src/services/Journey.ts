@@ -2,9 +2,10 @@
 // record a try, switch flows. Screens call these; the rules themselves live in src/common/Publish.ts.
 import { t } from 'i18next';
 import { getAssets, getFlowRows, proposeReplyFixes, type FlowRow } from '../api';
-import type { SampleFlowId } from '../api/types';
+import type { SampleFlowId, TplCategory, TplPart } from '../api/types';
 import type { Flow, Revision } from '../common/FlowModel';
 import { changedStepIds, diffFlows, type Finding, type Stage } from '../common/Publish';
+import { logged } from '../common/Templates';
 import { autoTranslate, proposeFix } from '../containers/Flow/FlowAssistant/FlowAssistant';
 import { canEdit, freshJourney, readinessFrom, stageFrom, useStore, type Journey } from '../store/FlowStore';
 import { loadFlow, makeLive } from './FlowSync';
@@ -102,17 +103,59 @@ export function goLiveWhenApproved() {
   st.set({ sheet: null, editing: null });
 }
 
-/** What happens when WhatsApp decides on a template. Called by the prototype menu; the backend would call it on an event. */
-export function templateDecided(name: string, approved: boolean) {
+/**
+ * What happens when WhatsApp decides on a template, or on one of its languages. Called by the prototype's
+ * "play WhatsApp's decision" buttons; the backend would call it on an event.
+ * `category`: WhatsApp approved it, but in this category instead of the one asked for.
+ */
+export function templateDecided(name: string, approved: boolean, opts: { reason?: string; part?: TplPart; category?: TplCategory; lang?: string } = {}) {
   const st = useStore.getState();
-  st.mutAssets((a) => { const tpl = a.templates.find((x) => x.name === name); if (tpl) { tpl.status = approved ? 'Approved' : 'Rejected'; tpl.decidedAt = Date.now(); if (!approved) tpl.reason = 'The message reads like a promotion but was submitted as a utility message.'; } });
-  st.notify(approved ? t('WhatsApp approved the template {{name}}.', { name }) : t('WhatsApp rejected the template {{name}}.', { name }));
+  const before = st.assets.templates.find((x) => x.name === name);
+  if (!before) return;
+  if (opts.lang) {
+    const lang = opts.lang;
+    st.mutAssets((a) => {
+      const tpl = a.templates.find((x) => x.name === name)!;
+      const l = tpl.langs.find((x) => x.lang === lang);
+      if (!l) return;
+      l.status = approved ? 'Approved' : 'Rejected'; l.decidedAt = Date.now(); l.reason = approved ? undefined : opts.reason || 'The translation does not say the same thing as the original.';
+      tpl.history = logged(tpl, approved ? t('{{language}} approved by WhatsApp', { language: lang }) : t('{{language}} rejected by WhatsApp', { language: lang }));
+    });
+    st.notify(approved ? t('WhatsApp approved the {{language}} version of {{name}}.', { language: lang, name }) : t('WhatsApp rejected the {{language}} version of {{name}}. Open the template to fix it.', { language: lang, name }));
+    return;
+  }
+  const moved = approved && opts.category && opts.category !== before.category ? opts.category : undefined;
+  st.mutAssets((a) => {
+    const tpl = a.templates.find((x) => x.name === name)!;
+    const log = [...logged(tpl, approved ? t('Approved by WhatsApp') : t('Rejected by WhatsApp'))];
+    tpl.status = approved ? 'Approved' : 'Rejected'; tpl.decidedAt = Date.now();
+    tpl.reason = approved ? undefined : opts.reason || 'The message reads like a promotion but was submitted as a utility message.';
+    tpl.reasonPart = approved ? undefined : opts.part || (opts.reason ? undefined : 'category');
+    if (moved) { log.push({ at: Date.now(), text: t('WhatsApp changed the category from {{from}} to {{to}}', { from: tpl.category, to: moved }) }); tpl.categoryChange = { from: tpl.category, at: Date.now() }; tpl.category = moved; }
+    tpl.history = log;
+  });
+  st.notify(moved ? t('WhatsApp approved the template {{name}}, but as {{to}} instead of {{from}}.', { name, to: moved, from: before.category })
+    : approved ? t('WhatsApp approved the template {{name}}.', { name }) : t('WhatsApp rejected the template {{name}}. Open it to see why and fix it.', { name }));
   const now = useStore.getState();
   const uses = now.flow.nodes.some((n) => n.config.template === name);
   if (now.pub.status === 'waiting' && uses) {
     if (approved) void makeLive(t('Went live when WhatsApp approved {{name}}', { name })).then(() => useStore.getState().notify(t('{{flow}} went live automatically.', { flow: now.flow.name })));
     else { now.setPub({ status: 'not_live' }); now.notify(t('{{flow}} did not go live: the template must be replaced first.', { flow: now.flow.name })); }
   } else if (now.pub.status === 'live' && !now.pub.hasDraft && uses && !approved) now.notify(t('A problem appeared on the live flow {{flow}}. Open the readiness panel to see it.', { flow: now.flow.name }));
+}
+
+/** WhatsApp moved an approved template to another category. It keeps sending; only the price and limits change. */
+export function templateRecategorised(name: string, to: TplCategory) {
+  const st = useStore.getState();
+  const before = st.assets.templates.find((x) => x.name === name);
+  if (!before || before.category === to) return;
+  st.mutAssets((a) => {
+    const tpl = a.templates.find((x) => x.name === name)!;
+    tpl.history = logged(tpl, t('WhatsApp changed the category from {{from}} to {{to}}', { from: tpl.category, to }));
+    tpl.categoryChange = { from: tpl.categoryChange && !tpl.categoryChange.accepted ? tpl.categoryChange.from : tpl.category, at: Date.now() };
+    tpl.category = to;
+  });
+  st.notify(t('WhatsApp moved the template {{name}} from {{from}} to {{to}}. It still sends, at the {{to}} price.', { name, from: before.category, to }));
 }
 
 /* ---------- opening flows ---------- */

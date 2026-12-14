@@ -10,6 +10,7 @@ export const getCollections = read('collections');
 export const getContactFields = read('contactFields');
 export const getWaGroupFields = read('waGroupFields');
 export const getTemplates = read('templates');
+export const getWhatsAppForms = read('forms');
 export const getInteractiveTemplates = read('interactives');
 export const getSheets = read('sheets');
 export const getStaff = read('staff');
@@ -23,10 +24,10 @@ export const getWebhookFunctions = read('functions');
 
 /** Everything above in one go, as the editor loads it on start. */
 export async function getAssets(): Promise<Assets> {
-  const [assistants, collections, staff, recipients, templates, interactives, contactFields, waGroupFields, flows, sheets, classifiers, topics, functions, languages] = await Promise.all([
-    getAssistants(), getCollections(), getStaff(), getRecipients(), getTemplates(), getInteractiveTemplates(), getContactFields(), getWaGroupFields(), getFlowNames(), getSheets(), getClassifiers(), getTopics(), getWebhookFunctions(), getLanguages(),
+  const [assistants, collections, staff, recipients, templates, forms, interactives, contactFields, waGroupFields, flows, sheets, classifiers, topics, functions, languages] = await Promise.all([
+    getAssistants(), getCollections(), getStaff(), getRecipients(), getTemplates(), getWhatsAppForms(), getInteractiveTemplates(), getContactFields(), getWaGroupFields(), getFlowNames(), getSheets(), getClassifiers(), getTopics(), getWebhookFunctions(), getLanguages(),
   ]);
-  return { assistants, collections, staff, recipients, templates, interactives, contactFields, waGroupFields, flows, sheets, classifiers, topics, functions, languages };
+  return { assistants, collections, staff, recipients, templates, forms, interactives, contactFields, waGroupFields, flows, sheets, classifiers, topics, functions, languages };
 }
 
 // Writes. The editor updates its own copy first and then calls these, so the mock only has to accept the value.
@@ -49,4 +50,8 @@ export async function saveTemplate(item: Partial<Template> & Pick<Template, 'nam
 }
 export async function deleteTemplate(name: string): Promise<string> {
   return name;
+}
+/** Ask WhatsApp (through the provider) for the latest status and category of every template. */
+export async function syncTemplates(): Promise<{ checkedAt: number }> {
+  return { checkedAt: Date.now() };
 }

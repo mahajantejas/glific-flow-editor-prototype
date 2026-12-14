@@ -4,22 +4,44 @@ import type { AiOp } from '../common/FlowModel';
 
 export type Interactive = { name: string; kind: 'Quick reply' | 'List'; body: string; options: string[] };
 export type TplStatus = 'Approved' | 'Pending' | 'Rejected' | 'Failed' | 'Deleted';
-export type TplButton = { kind: 'quick' | 'url' | 'phone'; text: string; value?: string };
+export type TplCategory = 'Utility' | 'Marketing' | 'Authentication';
+/**
+ * quick: a reply button. url / phone: call-to-action, `value` is the link or number, `sample` the example for a
+ * link ending in {{1}}. form: opens a WhatsApp form, `value` is the form's name. copy: copies a one-time code.
+ */
+export type TplButton = { kind: 'quick' | 'url' | 'phone' | 'form' | 'copy'; text: string; value?: string; sample?: string };
+/** Which part of a template WhatsApp's reason is about, when it can be told. */
+export type TplPart = 'category' | 'header' | 'body' | 'footer' | 'buttons' | 'samples';
+/** One more language of a template. Only the wording differs; variables, media, links and numbers are the original's. */
+export type TplLang = { lang: string; body: string; header?: string; footer?: string; buttons?: string[]; status: TplStatus; reason?: string; submittedAt?: number; decidedAt?: number };
+export type TplEvent = { at: number; text: string };
 export type Template = {
   name: string;
-  category: 'Utility' | 'Marketing' | 'Authentication';
+  /** The category the template is in now. WhatsApp may have changed it: see `categoryChange`. */
+  category: TplCategory;
   language: string;
   status: TplStatus;
   reason?: string; // why it was rejected or failed
-  header?: { kind: 'Text' | 'Image' | 'Video' | 'Document'; text?: string };
+  reasonPart?: TplPart;
+  header?: { kind: 'Text' | 'Image' | 'Video' | 'Document'; text?: string; /** Example file for the reviewer (media headers). */ sample?: string };
   body: string;
   footer?: string;
   buttons: TplButton[];
   samples: string[]; // example value for each {{n}}
-  langs: { lang: string; body: string; status: TplStatus; reason?: string }[]; // extra languages, each approved separately
+  langs: TplLang[]; // extra languages, each approved separately
+  /** Asked at submission: may WhatsApp put it in another category instead of rejecting it? */
+  allowCategoryChange?: boolean;
+  /** Set when WhatsApp moved the template to another category. `accepted` once the user has said that is fine. */
+  categoryChange?: { from: TplCategory; at: number; accepted?: boolean };
+  /** Authentication only: add the "do not share this code" line. */
+  securityLine?: boolean;
   submittedAt?: number;
   decidedAt?: number;
+  /** What happened to it, oldest first. */
+  history?: TplEvent[];
 };
+/** A WhatsApp form (WhatsApp Flow) made in Glific. Only a published one can go on a template button. */
+export type WaForm = { name: string; status: 'Published' | 'Draft'; about: string };
 export type AiAssistant = { id: string; name: string; instructions: string; model: string; files: string[] };
 export type Assets = {
   assistants: AiAssistant[];
@@ -27,6 +49,7 @@ export type Assets = {
   staff: string[];
   recipients: string[];
   templates: Template[];
+  forms: WaForm[];
   interactives: Interactive[];
   contactFields: string[];
   waGroupFields: string[];
@@ -38,7 +61,7 @@ export type Assets = {
   languages: string[];
 };
 
-export const emptyAssets = (): Assets => ({ assistants: [], collections: [], staff: [], recipients: [], templates: [], interactives: [], contactFields: [], waGroupFields: [], flows: [], sheets: [], classifiers: [], topics: [], functions: [], languages: [] });
+export const emptyAssets = (): Assets => ({ assistants: [], collections: [], staff: [], recipients: [], templates: [], forms: [], interactives: [], contactFields: [], waGroupFields: [], flows: [], sheets: [], classifiers: [], topics: [], functions: [], languages: [] });
 
 /** Asset lists that are plain names and can be added to by typing a new name in a picker. */
 export type NamedAssetKind = 'collections' | 'contactFields' | 'waGroupFields' | 'flows' | 'topics' | 'classifiers' | 'staff' | 'recipients';

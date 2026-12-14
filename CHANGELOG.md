@@ -2,6 +2,28 @@
 
 One entry per tagged version, describing what changed in the design. Newest first.
 
+## Unreleased: HSM template journeys
+
+Waiting for review. Becomes the next `v0.x-hsm-template-journeys` tag once merged.
+
+- **Applying and knowing where it stands.** The application asks for the category in plain words and
+  whether WhatsApp may change it instead of rejecting. After submitting, the template says what happens
+  next, every decision arrives as a notification, and each template keeps a history. The list shows
+  category and status on every row, filters by both, and has a "Needs you" filter.
+- **Changing a template after the decision.** A rejected template opens for editing with WhatsApp's reason
+  at the top and the part it is about flagged, straight from the step; it cannot go back unchanged. When
+  WhatsApp approves a template in another category, the template says what that costs and offers to keep
+  it or make a reworded version. Approved templates are changed by making a new one, never in place.
+- **Languages.** Adding a language is its own screen with every piece of wording beside the original:
+  header, body, footer and each button. Each language has its own status; a rejected one can be fixed and
+  resubmitted, and any can be removed.
+- **Every kind of template.** Text, media header (with an example file), quick replies, link and phone
+  buttons (a link can differ per contact), WhatsApp form buttons, and one-time codes. The library has a
+  starting point for each kind.
+- Deleting a template now asks first. A template made from "New" in Send Message to Staff is a complete
+  template (it used to break the template list).
+- Saved prototype state from before this change is not loaded (the template data changed shape).
+
 ## Unreleased: journey to live
 
 Waiting for review. This becomes `v0.4-publish-journey` once merged.

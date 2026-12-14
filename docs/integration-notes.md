@@ -23,7 +23,8 @@ stands in for. Endpoint names were read from `glific-frontend` (`src/components/
 | `getCollections()` | 5 collection names | `GET /flow-editor/groups` |
 | `getContactFields()` | 6 field keys | `GET /flow-editor/fields?scope=contact` |
 | `getWaGroupFields()` | 7 field keys | `GET /flow-editor/fields?scope=wa_group` |
-| `getTemplates()` | 8 HSM templates in every status | `GET /flow-editor/templates` for picking; the HSM screens' GraphQL (`sessionTemplates`) for status, languages and reasons |
+| `getTemplates()` | 10 HSM templates in every status, one with a category WhatsApp changed, one with a form button | `GET /flow-editor/templates` for picking; the HSM screens' GraphQL (`sessionTemplates`) for status, category, languages and reasons |
+| `getWhatsAppForms()` | 3 forms, one still a draft | The WhatsApp forms list; only published forms can go on a template button |
 | `getInteractiveTemplates()` | 3 saved interactive messages | `GET /flow-editor/interactive-templates` |
 | `getSheets()` | 3 sheets with tabs and column names | `GET /flow-editor/sheets` |
 | `getStaff()` | 3 staff names | `GET /flow-editor/users` |
@@ -39,6 +40,7 @@ stands in for. Endpoint names were read from `glific-frontend` (`src/components/
 | `createInteractiveTemplate(item)` | The item | `createInteractiveTemplate` mutation |
 | `saveTemplate(item)` | The item | `createSessionTemplate` / `updateSessionTemplate` mutations (submits to WhatsApp for approval) |
 | `deleteTemplate(name)` | The name | `deleteSessionTemplate` mutation |
+| `syncTemplates()` | The time it was called | The "Sync HSM" call that asks the provider for each template's latest status and category |
 | `createAssistant(item)` | The item | The create-assistant mutation used by the Assistants screen |
 
 ❓ **Names, not ids.** The fixtures identify collections, flows, templates, sheets, topics and staff by name
@@ -48,6 +50,19 @@ and the converter needs to write the real id. See "Flow JSON" below.
 
 ❓ **Sheet columns.** The Google Sheet step and sheet-driven options show a sheet's tabs and column names.
 `GET /flow-editor/sheets` returns sheets; does anything return tab and column names today?
+
+❓ **Template decisions as events.** `templateDecided()` and `templateRecategorised()` in
+`src/services/Journey.ts` are what the prototype calls when WhatsApp approves, rejects or re-categorises a
+template or one of its languages. They update the template, write its history and raise the notification.
+The backend needs to call the same on the provider's webhook. For a category change the screens need the
+previous category as well as the new one (`categoryChange.from`), and for a rejection ideally which part
+of the template the reason is about (`reasonPart`).
+
+❓ **Template fields the screens now use.** Beyond name, body and status: `allowCategoryChange` (sent with
+the submission), an example file for media headers (`header.sample`), an example for a link ending in
+`{{1}}` (`button.sample`), form buttons (`kind: 'form'`, the form's name), copy-code buttons, and per
+language the translated header, footer and button labels with their own status and reason. See
+`Template` in `src/api/types.ts` and the open questions at the end of `docs/specs/templates.md`.
 
 ❓ **Template status detail.** The template screens show a status timeline, a rejection reason and
 per-language approval. Which of these does the backend expose? The "Approve it" / "Reject it" buttons in the

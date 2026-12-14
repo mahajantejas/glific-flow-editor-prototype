@@ -108,7 +108,7 @@ export type CheckEnv = {
 
 /** Blockers first; within a level, problems that stop delivery come before problems with content. */
 const ORDER = ['template_rejected', 'outside_24h_no_template', 'target_deleted', 'sheet_no_access', 'form_not_published', 'keyword_clash', 'saved_info_missing', 'required_field_empty',
-  'template_pending', 'reply_no_exit', 'loop_limit', 'saved_info_may_be_empty', 'translation_missing', 'step_not_connected', 'reply_words_narrow'];
+  'template_pending', 'template_category_changed', 'reply_no_exit', 'loop_limit', 'saved_info_may_be_empty', 'translation_missing', 'step_not_connected', 'reply_words_narrow'];
 const LEVEL = { blocker: 0, advisory: 1, suggestion: 2 };
 
 const clip = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
@@ -159,8 +159,9 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
     if (tplName) {
       const tpl = assets.templates.find((x) => x.name === tplName);
       if (!tpl || tpl.status === 'Deleted') add({ code: 'target_deleted', level: 'blocker', key: `target_deleted:template:${tplName}`, stepId: n.id, line: name, title: t('{{name}} no longer exists', { name: t('Template {{name}}', { name: tplName }) }), why: t('The message would not be sent.'), fixLabel: t('Choose another') });
-      else if (tpl.status === 'Rejected' || tpl.status === 'Failed') add({ code: 'template_rejected', level: 'blocker', key: `template_rejected:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} was rejected by WhatsApp', { name: tplName }), why: t('WhatsApp would refuse the message, so people would hear nothing.'), fixLabel: t('Choose another template') });
+      else if (tpl.status === 'Rejected' || tpl.status === 'Failed') add({ code: 'template_rejected', level: 'blocker', key: `template_rejected:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} was rejected by WhatsApp', { name: tplName }), why: t('WhatsApp would refuse the message, so people would hear nothing.'), fixLabel: t('Fix or replace the template') });
       else if (tpl.status === 'Pending') add({ code: 'template_pending', level: 'advisory', key: `template_pending:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} is waiting for WhatsApp', { name: tplName }), why: t('Until WhatsApp approves it, this message is not delivered.'), fixLabel: t('Open the step') });
+      else if (tpl.categoryChange && !tpl.categoryChange.accepted) add({ code: 'template_category_changed', level: 'advisory', key: `template_category_changed:${tplName}`, stepId: n.id, line: name, title: t('WhatsApp moved template {{name}} to {{category}}', { name: tplName, category: tpl.category }), why: t('The message is still delivered, but each one is charged at the {{category}} price instead of {{from}}.', { category: tpl.category, from: tpl.categoryChange.from }), fixLabel: t('Open the step') });
     }
 
     // TODO(engineering): form_not_published. The prototype has no WhatsApp form step yet; when it does, a form in draft blocks here.

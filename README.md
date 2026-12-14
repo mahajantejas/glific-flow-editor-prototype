@@ -99,7 +99,7 @@ CONTRIBUTING.md         Branches, reviews, tags, publishing
 | Saved-info logic: parsing, availability, checks, renames | `common/SavedInfo.ts` | Ready to port | No React in it; unit tested |
 | "Preview as" a sample contact | `components/UI/SavedInfo/PreviewAs.tsx` | Interaction reference only | Two fictional contacts |
 | Inline create: interactive message, template, assistant | `NodeEditor` (`Inline`) | Ready to port | No window on top of a window |
-| Template manager: browse, create, submit, status, languages | `containers/HSM/TemplateManager` | Ready to port | [spec](docs/specs/templates.md). Approve / Reject buttons and the library are demo only |
+| Template manager: apply for every kind of template, follow status and category, fix a rejection, react to a category change, add languages | `containers/HSM/TemplateManager`, rules in `common/Templates.ts` | Ready to port | [spec](docs/specs/templates.md). The "Prototype only" decision buttons, the library and the forms list are demo only |
 | AI assistant side panel, keep or discard changes | `containers/Flow/FlowAssistant`, `FlowCanvas` | Interaction reference only | Scripted. The reply shape in `src/api/types.ts` is the contract to keep. [spec](docs/specs/assistant.md) |
 | Readiness panel and checks | `containers/Flow/Publish/ReadinessPanel.tsx`, `common/Publish.ts` | Ready to port | Where the rules live (browser or backend) is an open question. [spec](docs/specs/publish-journey.md) |
 | Translate dialog, language bar, out-of-date flags | `FlowPanels`, `App.tsx` | Ready to port | Translations are placeholders; CSV not built. [spec](docs/specs/translation.md) |
