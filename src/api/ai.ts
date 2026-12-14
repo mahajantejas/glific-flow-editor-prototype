@@ -7,7 +7,7 @@ import { makeNode, uid, type AiOp, type Flow } from '../common/FlowModel';
 import { DEFS, isReq, isRouter, type Rule } from '../common/StepRegistry';
 import registration from '../fixtures/flows/registration.json';
 import { fromGlific } from '../services/GlificFlowJson';
-import { emptyAssets, type AssistantReply, type Assets, type FixProposal, type MessageDraft, type StepAnswer, type StepContext, type StepQuestion } from './types';
+import { emptyAssets, type AssistantReply, type Assets, type FixProposal, type MessageDraft, type StepAnswer, type TemplateDraft, type StepContext, type StepQuestion } from './types';
 
 type Ctx = StepContext;
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -107,6 +107,20 @@ function drafts(intent: string): MessageDraft[] {
 export async function draftMessages(intent: string): Promise<MessageDraft[]> {
   await pause(650);
   return drafts(intent);
+}
+
+/** Three wordings of a template, from one sentence about what it should say. They follow the rules WhatsApp rejects for most often. */
+export async function draftTemplates(intent: string): Promise<TemplateDraft[]> {
+  await pause(650);
+  const s = intent.trim().replace(/[.!?]+$/, '');
+  const about = s ? s[0].toLowerCase() + s.slice(1) : 'your session is coming up';
+  const q = /\?|ask|whether|if they|do they|would|will they|confirm/i.test(intent);
+  return [
+    { body: `Hi {{1}}, ${about}. Reply here if you have any questions.`, samples: ['Asha'] },
+    { body: `Namaste {{1}}! A message from {{2}}: ${about}.\nThank you.`, samples: ['Asha', 'the Poshan team'], footer: 'Reply STOP to opt out' },
+    q ? { body: `Hello {{1}}, ${about}. Please choose an answer below.`, samples: ['Asha'], buttons: ['Yes', 'No'] }
+      : { body: `Hello {{1}}, ${about}. Tap below to let us know you have seen this.`, samples: ['Asha'], buttons: ['Got it'] },
+  ];
 }
 
 function nodeAnswer(kind: 'out' | 'tips' | 'example', ctx: Ctx, assets: Assets) {

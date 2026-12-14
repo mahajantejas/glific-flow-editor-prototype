@@ -2,8 +2,8 @@
 // this file shows the conversation and applies proposed changes to the flow for the user to keep or discard.
 import { useEffect, useRef, useState } from 'react';
 import { t } from 'i18next';
-import { askFlowAssistant, askStepAssistant, draftMessages, suggestFix, translateTexts } from '../../../api';
-import type { AssistantReply, ChatCard, StepContext } from '../../../api/types';
+import { askFlowAssistant, askStepAssistant, draftMessages, draftTemplates, suggestFix, translateTexts } from '../../../api';
+import type { AssistantReply, ChatCard, StepContext, TemplateDraft } from '../../../api/types';
 import { staleKeys, translatables } from '../../../common/FlowEngine';
 import { rememberSource, useStore } from '../../../store/FlowStore';
 import { DEFS } from '../../../common/StepRegistry';
@@ -74,8 +74,25 @@ export function askNodeText(text: string, ctx: Ctx) {
   });
 }
 
+/* ---------- drafting a template, asked from the template application form ---------- */
+/** The open application form registers here so a chosen draft lands in it. */
+export const templateBridge: { apply: ((d: TemplateDraft) => void) | null } = { apply: null };
+const TPL_TAG = t('New template');
+
+/** Open the AI panel beside the application form and ask what the template should say. */
+export function askTemplateDraft() {
+  const st = useStore.getState();
+  if (!st.tplDrafting) st.say({ from: 'ai', ctx: TPL_TAG, text: t('Tell me in a sentence what this template is for and who gets it, for example “remind parents about Friday’s session”. I will draft three versions that follow WhatsApp’s rules. Pick one and it goes into the form, where you can still edit it.') });
+  st.set({ side: 'assistant', tplDrafting: true, askTick: st.askTick + 1 });
+}
+
 export function ask(text: string) {
   const st = useStore.getState();
+  if (st.tplDrafting && templateBridge.apply) {
+    st.say({ from: 'user', text, ctx: TPL_TAG });
+    void draftTemplates(text).then((drafts) => st.say({ from: 'ai', ctx: TPL_TAG, text: t('Here are three ways to say it. Pick one to put it into the template; describe it again for a different take.'), card: { kind: 'tpl_drafts', drafts } }));
+    return;
+  }
   if (pendingWrite) {
     const ctx = pendingWrite;
     pendingWrite = null;
@@ -134,6 +151,11 @@ const CHIPS: [string, string, string][] = [
   ['ShieldCheck', t('Check this flow for problems'), 'Check this flow for problems'],
   ['BookOpenText', t('Explain this flow'), 'Explain this flow so a teammate can take over'],
 ];
+const TPL_CHIPS: [string, string][] = [
+  [t('A session reminder'), 'Remind them about their session this Friday at 10 am'],
+  [t('A registration confirmation'), 'Confirm that their registration is complete and what happens next'],
+  [t('A request for feedback'), 'Ask whether last week’s session was useful'],
+];
 const ASK_HINT: Record<string, string> = { send: t('what if the contact has not messaged in 24 hours?'), wait: t('how do I accept both “yes” and “haan”?'), branch: t('which path does a contact take if nothing matches?'), act: t('what do I need to fill in here?') };
 
 export function Assistant() {
@@ -142,6 +164,7 @@ export function Assistant() {
   const editing = useStore((s) => (s.editing ? s.flow.nodes.find((n) => n.id === s.editing!.id) : undefined));
   const { select, resolveAi, set } = useStore.getState();
   const askTick = useStore((s) => s.askTick);
+  const tplDrafting = useStore((s) => s.tplDrafting);
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -160,7 +183,7 @@ export function Assistant() {
     <div className="flex h-full w-[330px] shrink-0 flex-col border-l border-line bg-white" data-testid="assistant">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <Icon name="Sparkles" size={15} color="#119656" />
-        <div className="min-w-0 flex-1 text-[13px] font-semibold">{t('Glific AI')} <span className="font-normal text-mute">{t('· scripted demo')}</span>{editing && <div className="truncate font-mono text-[10.5px] font-normal text-mute">{t('Context: {{title}} · {{id}}', { title: DEFS[editing.type].title, id: editing.id })}</div>}</div>
+        <div className="min-w-0 flex-1 text-[13px] font-semibold">{t('Glific AI')} <span className="font-normal text-mute">{t('· scripted demo')}</span>{tplDrafting ? <div className="truncate font-mono text-[10.5px] font-normal text-mute">{t('Context: new template')}</div> : editing && <div className="truncate font-mono text-[10.5px] font-normal text-mute">{t('Context: {{title}} · {{id}}', { title: DEFS[editing.type].title, id: editing.id })}</div>}</div>
         <button className="ib" onClick={() => set({ side: null })} aria-label={t('Close Glific AI')}><Icon name="X" size={14} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3">
@@ -175,6 +198,15 @@ export function Assistant() {
                   <div className="text-[12.5px] whitespace-pre-wrap">{d.text}</div>
                   {d.buttons && <div className="mt-1 flex gap-1">{d.buttons.map((b: string) => <span key={b} className="rounded-full border border-line bg-white px-2 text-[11px]">{b}</span>)}</div>}
                   <button className="ai-btn mt-1.5" onClick={() => (editorBridge.apply ? editorBridge.apply({ text: d.text, useTemplate: false, ...(d.buttons ? { buttons: d.buttons, buttonKind: 'quick' } : {}) }) : useStore.getState().say({ from: 'ai', text: t('Open the message step first, then pick a draft.') }))} data-testid="use-draft">{t('Use this')}</button>
+                </div>
+              ))}
+              {m.card?.kind === 'tpl_drafts' && (m.card.drafts as TemplateDraft[]).map((d, i) => (
+                <div key={i} className="mt-2 rounded-lg bg-page p-2" data-testid="tpl-ai-draft">
+                  <div className="text-[12.5px] whitespace-pre-wrap">{d.body}</div>
+                  {d.footer && <div className="mt-0.5 text-[11px] text-mute">{d.footer}</div>}
+                  {d.buttons && <div className="mt-1 flex gap-1">{d.buttons.map((b) => <span key={b} className="rounded-full border border-line bg-white px-2 text-[11px]">{b}</span>)}</div>}
+                  <div className="mt-1 text-[11px] text-mute">{d.samples.map((v, j) => `{{${j + 1}}} = ${v}`).join(' · ')}</div>
+                  <button className="ai-btn mt-1.5" onClick={() => (templateBridge.apply ? templateBridge.apply(d) : useStore.getState().say({ from: 'ai', text: t('Open the template form first, then pick a draft.') }))} data-testid="use-tpl-draft">{t('Use this in the template')}</button>
                 </div>
               ))}
               {m.card?.kind === 'review' && (
@@ -202,13 +234,20 @@ export function Assistant() {
         </div>
       )}
       <div className="border-t border-line p-2">
-        {edDef && editing && (
+        {tplDrafting && (
+          <div className="mb-1.5 flex items-center gap-1.5 rounded-lg bg-hover px-2 py-1 text-[11.5px]" data-testid="ask-context-template">
+            <Icon name="FileText" size={11} className="shrink-0 text-brand" /><span className="min-w-0 truncate">{t('Drafting the wording of a')} <b>{t('new template')}</b></span>
+          </div>
+        )}
+        {!tplDrafting && edDef && editing && (
           <div className="mb-1.5 flex items-center gap-1.5 rounded-lg bg-hover px-2 py-1 text-[11.5px]" data-testid="ask-context">
             <Icon name="Box" size={11} className="shrink-0 text-brand" /><span className="min-w-0 truncate">{t('Asking about')} <b>{edDef.title}</b> <span className="font-mono text-mute">#{editing.id}</span></span>
           </div>
         )}
         <div className="mb-1.5 flex flex-wrap gap-1">
-          {edDef ? (
+          {tplDrafting ? TPL_CHIPS.map(([label, prompt]) => (
+            <button key={label} className="ai-btn" onClick={() => send(prompt)} data-testid="tpl-chip"><Icon name="PenLine" size={11} />{label}</button>
+          )) : edDef ? (
             <>
               {edDef.output && <button className="ai-btn" onClick={() => stepAsk('out')} data-testid="ask-out"><Icon name="Variable" size={11} />{t('Use the output')}</button>}
               <button className="ai-btn" onClick={() => stepAsk('tips')} data-testid="ask-tips"><Icon name="TriangleAlert" size={11} />{t('Common mistakes')}</button>
@@ -220,7 +259,7 @@ export function Assistant() {
           ))}
         </div>
         <div className="flex gap-1">
-          <textarea ref={box} className="fld" rows={2} placeholder={edDef ? t('Ask anything about this step, e.g. “{{hint}}”', { hint: ASK_HINT[edDef.family] || t('what should I fill in here?') }) : t('Describe what you want to add or change')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
+          <textarea ref={box} className="fld" rows={2} placeholder={tplDrafting ? t('What should the template say, and to whom?') : edDef ? t('Ask anything about this step, e.g. “{{hint}}”', { hint: ASK_HINT[edDef.family] || t('what should I fill in here?') }) : t('Describe what you want to add or change')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} />
           <button className="ib self-end" onClick={() => send(text)} aria-label={t('Send')}><Icon name="SendHorizontal" size={15} /></button>
         </div>
       </div>

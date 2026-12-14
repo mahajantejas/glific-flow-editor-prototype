@@ -15,6 +15,19 @@ export function staleKeys(flow: Flow, lang: string, nodeId?: string): string[] {
   for (const n of flow.nodes) if (!nodeId || n.id === nodeId) for (const t of translatables(n)) if (tr[t.key] && was[t.key] !== undefined && was[t.key] !== t.source) out.push(t.key);
   return out;
 }
+/** Buttons, headers and list rows of an interactive message are translated with the interactive message in Glific, not in the flow file, so they are not counted as the flow's own translations. */
+export const inFlowFile = (key: string) => !/\.(btn|header|footer|listTitle|sec|row|rowd)(\.|$)/.test(key);
+/** How far one language is behind the draft: texts with no translation yet, and translations made from a default text that has since changed. `total` is how many texts there are. */
+export function behindOf(flow: Flow, lang: string, nodeId?: string): { missing: number; stale: number; total: number } {
+  const tr = flow.i18n[lang] || {};
+  const keys = flow.nodes.filter((n) => !nodeId || n.id === nodeId).flatMap((n) => translatables(n).map((t) => t.key)).filter(inFlowFile);
+  return { missing: keys.filter((k) => !tr[k]).length, stale: staleKeys(flow, lang, nodeId).filter(inFlowFile).length, total: keys.length };
+}
+/** The languages this flow has been translated into at all. A language nobody has started is not "behind". */
+export const langsStarted = (flow: Flow) => Object.keys(flow.i18n).filter((l) => Object.keys(flow.i18n[l] || {}).length > 0);
+const LANG_CODES: Record<string, string> = { English: 'EN', Hindi: 'HI', Marathi: 'MR', Punjabi: 'PA', Bengali: 'BN', Telugu: 'TE', Kannada: 'KN', Tamil: 'TA', Gujarati: 'GU', Urdu: 'UR' };
+/** Two letters for a language, for places too small for its name. */
+export const langCode = (lang: string) => LANG_CODES[lang] || lang.slice(0, 2).toUpperCase();
 export const staleLangs = (flow: Flow, nodeId?: string) => Object.keys(flow.i18n).filter((l) => staleKeys(flow, l, nodeId).length);
 export function resultNames(flow: Flow): string[] {
   const out = new Set<string>();

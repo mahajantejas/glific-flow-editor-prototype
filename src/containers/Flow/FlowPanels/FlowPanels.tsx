@@ -5,7 +5,7 @@ import { flowsIn, fromGlific } from '../../../services/GlificFlowJson';
 import { flowFile } from '../../../services/FlowSync';
 import { autoTranslate } from '../FlowAssistant/FlowAssistant';
 import { KeywordInput } from '../Publish/PublishSheets';
-import { translatables } from '../NodeEditor/NodeEditor';
+import { behindOf, langsStarted } from '../../../common/FlowEngine';
 import { canEdit, freshJourney, useStore } from '../../../store/FlowStore';
 import { Button, Check, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
 
@@ -64,44 +64,85 @@ export function FlowSettings({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Everything about translation lives here: progress per language, auto translate, review on the canvas, and CSV files. */
+/** Translation in one place. It opens on the one thing most people came for: fill in everything that is not translated yet. */
 export function TranslateDialog({ onClose }: { onClose: () => void }) {
   const flow = useStore((s) => s.flow);
   const lang = useStore((s) => s.lang);
   const set = useStore((s) => s.set);
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+  const [more, setMore] = useState(false);
   const LANGS = useStore((s) => s.assets.languages);
-  const keys = useMemo(() => flow.nodes.flatMap((n) => translatables(n).map((t) => t.key)), [flow]);
-  const done = (l: string) => keys.filter((k) => flow.i18n[l]?.[k]).length;
-  const left = LANGS.reduce((n, l) => n + keys.length - done(l), 0);
+  // a language nobody has started is offered below, not counted as work that is waiting
+  const started = langsStarted(flow);
+  const rows = useMemo(() => LANGS.map((l) => ({ lang: l, on: started.includes(l), ...behindOf(flow, l) })), [flow, LANGS]); // eslint-disable-line
+  const lacking = rows.filter((r) => r.on && r.missing > 0);
+  const old = rows.filter((r) => r.stale > 0);
+  const missing = lacking.reduce((n, r) => n + r.missing, 0);
+  const stale = old.reduce((n, r) => n + r.stale, 0);
+  const names = (list: typeof rows) => (list.length > 3 ? t('{{first}} and {{n}} more', { first: list.slice(0, 2).map((r) => r.lang).join(', '), n: list.length - 2 }) : list.map((r) => r.lang).join(', '));
+  const run = async (what: 'missing' | 'stale') => {
+    setBusy(what);
+    for (const r of what === 'missing' ? lacking : old) await autoTranslate(r.lang, undefined, what === 'stale');
+    setBusy('');
+  };
+  const begin = async (l: string) => { setBusy(l); await autoTranslate(l); setBusy(''); };
   return (
     <Dialog open onClose={onClose} wide title={t('Translate this flow')} footer={<Button onPress={onClose}>{t('Done')}</Button>}>
-      <div className="mb-2 flex items-center gap-2">
-        <div className="flex-1 text-[13px] text-mute">{t('{{n}} pieces of text in this flow: messages, buttons, reply words and path names.', { n: keys.length })}</div>
-        <button className="ai-btn !py-1.5" disabled={!left} onClick={() => LANGS.forEach((l) => autoTranslate(l))} data-testid="auto-translate-all"><Icon name="Sparkles" size={12} />{t('Auto translate everything missing')}</button>
+      <div className={`rounded-xl border p-3 ${missing ? 'border-brand/40 bg-hover' : 'border-line bg-page'}`} data-testid="translate-recommended">
+        {missing > 0 ? (
+          <>
+            <div className="mb-0.5 text-[11px] font-semibold tracking-wider text-brand uppercase">{t('Recommended')}</div>
+            <div className="text-[14.5px] font-semibold">{missing > 1 ? t('{{n}} texts are not translated yet', { n: missing }) : t('{{n}} text is not translated yet', { n: missing })}</div>
+            <div className="mt-0.5 mb-2.5 text-[12.5px] text-ink/80">{t('In {{languages}}. Auto-translate fills in only what is empty and leaves the translations you already have alone. You can check every one on the flow afterwards, and undo it.', { languages: names(lacking) })}</div>
+            <button className="btn-main" disabled={!!busy} onClick={() => run('missing')} data-testid="auto-translate-all"><Icon name={busy === 'missing' ? 'LoaderCircle' : 'Sparkles'} size={14} className={busy === 'missing' ? 'spin' : ''} />{busy === 'missing' ? t('Translating…') : t('Auto-translate everything untranslated')}</button>
+          </>
+        ) : started.length ? (
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold"><Icon name="CircleCheck" size={16} color="#0c7742" />{t('Everything is translated in {{languages}}.', { languages: started.join(', ') })}</div>
+        ) : (
+          <div className="text-[13px]"><b>{t('This flow is only in its default language.')}</b> {t('Choose a language below to translate it.')}</div>
+        )}
+        {stale > 0 && (
+          <div className="mt-2.5 flex items-center gap-2 border-t border-line pt-2 text-[12.5px]" data-testid="translate-stale">
+            <Icon name="TriangleAlert" size={13} className="shrink-0 text-amber" />
+            <span className="flex-1">{t('{{n}} translations in {{languages}} are out of date: the default text changed after they were written.', { n: stale, languages: names(old) })}</span>
+            <button className="ai-btn shrink-0" disabled={!!busy} onClick={() => run('stale')} data-testid="auto-translate-stale">{busy === 'stale' ? t('Translating…') : t('Translate them again')}</button>
+          </div>
+        )}
       </div>
+
+      <div className="mt-3 mb-1 text-[12.5px] font-semibold">{t('By language')}</div>
       <div className="overflow-hidden rounded-xl border border-line" data-testid="translate-langs">
-        {LANGS.map((l) => {
-          const d = done(l);
-          const pct = keys.length ? Math.round((d / keys.length) * 100) : 100;
+        {rows.map((r) => {
+          const pct = r.total ? Math.round(((r.total - r.missing) / r.total) * 100) : 100;
           return (
-            <div key={l} className={`flex items-center gap-3 border-b border-line px-3 py-2 last:border-0 ${lang === l ? 'bg-hover' : 'bg-white'}`}>
-              <div className="w-20 text-[13.5px] font-medium">{l}</div>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/70"><div className={`h-full rounded-full ${pct === 100 ? 'bg-brand' : 'bg-amber'}`} style={{ width: `${pct}%` }} /></div>
-              <div className="w-24 text-right text-[12px] text-mute">{t('{{done}} of {{total}} done', { done: d, total: keys.length })}</div>
-              <button className="ai-btn disabled:opacity-40" disabled={d === keys.length} onClick={() => autoTranslate(l)} data-testid={`auto-${l}`}><Icon name="Sparkles" size={11} />{t('Auto translate')}</button>
-              <button className="rounded-lg border border-brand px-2 py-1 text-[12px] font-medium text-brand hover:bg-hover" onClick={() => { set({ lang: l }); onClose(); }} data-testid={`review-${l}`}>{t('Review on the flow')}</button>
+            <div key={r.lang} className={`flex items-center gap-3 border-b border-line px-3 py-1.5 last:border-0 ${lang === r.lang ? 'bg-hover' : 'bg-white'}`} data-testid={`translate-row-${r.lang}`}>
+              <div className="w-20 text-[13px] font-medium">{r.lang}</div>
+              {r.on ? (
+                <>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/70"><div className={`h-full rounded-full ${pct === 100 ? 'bg-brand' : 'bg-amber'}`} style={{ width: `${pct}%` }} /></div>
+                  <div className="w-40 text-right text-[12px] text-mute">{t('{{done}} of {{total}}', { done: r.total - r.missing, total: r.total })}{r.stale > 0 && <span className="text-[#92400e]"> · {t('{{n}} out of date', { n: r.stale })}</span>}</div>
+                  <button className="w-32 text-right text-[12px] font-medium text-brand hover:underline" onClick={() => { set({ lang: r.lang }); onClose(); }} data-testid={`review-${r.lang}`}>{t('Review on the flow')}</button>
+                </>
+              ) : (
+                <>
+                  <div className="flex-1 text-[12px] text-mute">{t('Not started')}</div>
+                  <button className="w-32 text-right text-[12px] font-medium text-brand hover:underline disabled:opacity-40" disabled={!!busy || !r.total} onClick={() => begin(r.lang)} data-testid={`auto-${r.lang}`}>{busy === r.lang ? t('Translating…') : t('Auto-translate')}</button>
+                </>
+              )}
             </div>
           );
         })}
       </div>
-      <div className="hlp">{t('“Review on the flow” switches the flow to that language: open any step to check or edit its translation. Missing translations are listed in Review.')}</div>
-      <div className="mt-3 mb-1 text-[12.5px] font-semibold">{t('Work in a spreadsheet instead')}</div>
-      <div className="flex flex-wrap gap-1.5">
-        {([['Download', t('Export translations (CSV)')], ['Sparkles', t('Export with auto translate (CSV)')], ['Upload', t('Import translations (CSV)')]] as const).map(([icon, label]) => (
-          <button key={label} className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] hover:bg-page" onClick={() => setNote(t('“{{label}}” is not wired up in this prototype.', { label }))}><Icon name={icon} size={13} />{label}</button>
-        ))}
-      </div>
+
+      <button className="mt-3 flex items-center gap-1 text-[12.5px] font-medium text-brand" onClick={() => setMore(!more)} aria-expanded={more} data-testid="translate-more"><Icon name={more ? 'ChevronDown' : 'ChevronRight'} size={13} />{t('Work in a spreadsheet instead')}</button>
+      {more && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {([['Download', t('Export translations (CSV)')], ['Sparkles', t('Export with auto translate (CSV)')], ['Upload', t('Import translations (CSV)')]] as const).map(([icon, label]) => (
+            <button key={label} className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] hover:bg-page" onClick={() => setNote(t('“{{label}}” is not wired up in this prototype.', { label }))}><Icon name={icon} size={13} />{label}</button>
+          ))}
+        </div>
+      )}
       {note && <div className="mt-2 rounded-lg bg-page px-2.5 py-1.5 text-[12px] text-mute">{note}</div>}
     </Dialog>
   );

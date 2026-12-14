@@ -1,6 +1,6 @@
 // Writing a template and applying to WhatsApp for it: a new one, a copy of an existing one,
 // or a rejected one being fixed and submitted again.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import i18next from 'i18next';
 import { useStore } from '../../../store/FlowStore';
 import { LIMITS } from '../../../common/StepRegistry';
@@ -8,6 +8,7 @@ import { saveTemplate } from '../../../api';
 import type { Template, TplButton, TplCategory, TplPart } from '../../../api/types';
 import { AUTH_BODY, CATEGORIES, authBody, authFooter, authMinutes, buttonMode, contentChanged, firstButtons, logged, problemsOf, varCount, type ButtonMode } from '../../../common/Templates';
 import { Button, Check, Icon } from '../../../components/UI/UI';
+import { askTemplateDraft, templateBridge } from '../../Flow/FlowAssistant/FlowAssistant';
 import { CATEGORY, TplPreview } from './TplPreview';
 
 /** new: from scratch or from the library. fix: a rejected or failed one, same name. copy: a new template that starts as another. */
@@ -18,6 +19,16 @@ const Tag = ({ opt }: { opt?: boolean }) => (opt
   : <span className="rounded bg-red/10 px-1.5 py-px text-[10px] font-semibold text-red">{i18next.t('Required')}</span>);
 const Flag = () => <span className="inline-flex items-center gap-1 rounded bg-red px-1.5 py-px text-[10px] font-semibold text-white" data-testid="tpl-flagged"><Icon name="Flag" size={9} color="#fff" />{i18next.t('WhatsApp’s reason is about this')}</span>;
 
+/** A small choice whose explanation shows as a bubble on hover or keyboard focus, so a row of them stays one line. */
+const Choice = ({ on, label, tip, icon, onClick, role, testid }: { on: boolean; label: string; tip: string; icon?: string; onClick: () => void; role?: 'radio'; testid: string }) => (
+  <span className="group relative">
+    <button role={role} aria-checked={role ? on : undefined} aria-pressed={role ? undefined : on} aria-description={tip} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold ${on ? 'border-brand bg-hover text-brand ring-1 ring-brand' : 'border-line hover:bg-page'}`} onClick={onClick} data-testid={testid}>
+      {icon && <Icon name={icon} size={13} />}{label}
+    </button>
+    <span role="tooltip" className="pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-60 rounded-lg bg-ink px-2.5 py-1.5 text-[11.5px] leading-snug font-normal text-white opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100" data-testid={`${testid}-tip`}>{tip}</span>
+  </span>
+);
+
 const BUTTON_MODES: [ButtonMode, string, string, string][] = [
   ['none', 'MessageSquare', i18next.t('Just read it'), i18next.t('No buttons.')],
   ['quick', 'Reply', i18next.t('Tap a quick reply'), i18next.t('Up to 3 answers. Each one becomes a path in the flow.')],
@@ -25,7 +36,7 @@ const BUTTON_MODES: [ButtonMode, string, string, string][] = [
   ['form', 'ClipboardList', i18next.t('Fill in a WhatsApp form'), i18next.t('A button that opens one of your forms inside WhatsApp.')],
 ];
 
-export function TemplateWizard({ start, mode, from, onDone, onBack }: { start: Template; mode: WizardMode; /** The template being fixed or copied. */ from?: Template; onDone: (name: string) => void; onBack: () => void }) {
+export function TemplateWizard({ start, mode, from, ai, onDone, onBack }: { start: Template; mode: WizardMode; /** The template being fixed or copied. */ from?: Template; /** Open Glific AI straight away to draft the wording. */ ai?: boolean; onDone: (name: string) => void; onBack: () => void }) {
   const templates = useStore((s) => s.assets.templates);
   const forms = useStore((s) => s.assets.forms);
   const mut = useStore((s) => s.mutAssets);
@@ -47,6 +58,12 @@ export function TemplateWizard({ start, mode, from, onDone, onBack }: { start: T
     else if (auth) set({ category: c, body: '', footer: '', buttons: [], samples: [], securityLine: false });
     else set({ category: c });
   };
+  // Glific AI writes into this form: a draft chosen in the AI panel replaces the wording here, where it can still be edited.
+  useEffect(() => {
+    templateBridge.apply = (d) => setT((x) => ({ ...x, body: d.body, samples: d.samples, footer: d.footer ?? x.footer, buttons: d.buttons ? d.buttons.map((text) => ({ kind: 'quick', text })) : x.buttons }));
+    if (ai) askTemplateDraft();
+    return () => { templateBridge.apply = null; useStore.getState().set({ tplDrafting: false }); };
+  }, []); // eslint-disable-line
   const submit = () => {
     const base = fixing && from ? from : t;
     const next: Template = {
@@ -95,19 +112,10 @@ export function TemplateWizard({ start, mode, from, onDone, onBack }: { start: T
 
         <div className="mb-4">
           <L part="category">{i18next.t('Category')}</L>
-          <div className="grid grid-cols-3 gap-2">
-            {CATEGORIES.map((c) => (
-              <button key={c} className={`rounded-xl border p-2.5 text-left ${t.category === c ? 'border-brand bg-hover ring-1 ring-brand' : 'border-line'}`} onClick={() => setCategory(c)} data-testid={`tpl-cat-${c}`}>
-                <div className="text-[13px] font-semibold">{c}</div><div className="mt-0.5 text-[11.5px] leading-snug text-mute">{CATEGORY[c].what}</div>
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={i18next.t('Category')}>
+            {CATEGORIES.map((c) => <Choice key={c} role="radio" on={t.category === c} label={c} tip={CATEGORY[c].what} onClick={() => setCategory(c)} testid={`tpl-cat-${c}`} />)}
           </div>
-          {!auth && (
-            <div className="mt-2 rounded-xl bg-page p-2.5">
-              <Check checked={t.allowCategoryChange !== false} onChange={(v) => set({ allowCategoryChange: v })}><span className="text-[12.5px]">{i18next.t('If WhatsApp thinks this belongs in another category, let it change the category instead of rejecting the template')}</span></Check>
-              <div className="hlp">{t.allowCategoryChange !== false ? i18next.t('You are told when that happens, and can keep the new category or submit a reworded version.') : i18next.t('A template in the wrong category is rejected, and you fix and submit it again.')}</div>
-            </div>
-          )}
+          {!auth && <div className="hlp">{i18next.t('WhatsApp has the final say: if it thinks the message belongs in another category it moves it there, and you are told.')}</div>}
         </div>
 
         {auth ? (
@@ -127,18 +135,29 @@ export function TemplateWizard({ start, mode, from, onDone, onBack }: { start: T
         ) : (
           <>
             <div className="mb-4">
-              <L opt part="header">{i18next.t('Header')}</L>
-              <div className="flex items-center gap-2">
-                <select className="fld !w-40 shrink-0" value={t.header?.kind || ''} onChange={(e) => set({ header: e.target.value ? { kind: e.target.value as any, text: '' } : undefined })} data-testid="tpl-header">
-                  <option value="">{i18next.t('No header')}</option><option>Text</option><option>Image</option><option>Video</option><option>Document</option>
-                </select>
-                {t.header?.kind === 'Text' && <input className="fld" maxLength={LIMITS.header} value={t.header.text || ''} placeholder={i18next.t('Short title, up to 60 characters')} onChange={(e) => set({ header: { kind: 'Text', text: e.target.value } })} />}
-                {t.header && t.header.kind !== 'Text' && <input className="fld" value={t.header.sample || ''} placeholder={i18next.t('Link to an example {{kind}}: https://…', { kind: t.header.kind.toLowerCase() })} onChange={(e) => set({ header: { ...t.header!, sample: e.target.value.trim() } })} data-testid="tpl-header-sample" />}
+              <L opt part="header">{i18next.t('Attachment')}</L>
+              <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={i18next.t('Attachment')} data-testid="tpl-header">
+                {([['', 'Ban', i18next.t('None')], ['Image', 'Image', i18next.t('Image')], ['Video', 'Video', i18next.t('Video')], ['Document', 'FileText', i18next.t('Document')]] as const).map(([k, icon, label]) => {
+                  const on = k ? t.header?.kind === k : !t.header || t.header.kind === 'Text';
+                  return <button key={k} role="radio" aria-checked={on} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold ${on ? 'border-brand bg-hover text-brand ring-1 ring-brand' : 'border-line hover:bg-page'}`} onClick={() => !on && set({ header: k ? { kind: k } : undefined })} data-testid={`tpl-attach-${k || 'none'}`}><Icon name={icon} size={13} />{label}</button>;
+                })}
               </div>
-              {t.header && t.header.kind !== 'Text' && <div className="hlp">{i18next.t('The example is only for WhatsApp’s reviewer. You attach the actual {{kind}} each time you use the template in a flow.', { kind: t.header.kind.toLowerCase() })}</div>}
+              {t.header && t.header.kind !== 'Text' && (
+                <>
+                  <input className="fld mt-2" value={t.header.sample || ''} placeholder={i18next.t('Link to an example {{kind}}: https://…', { kind: t.header.kind.toLowerCase() })} onChange={(e) => set({ header: { ...t.header!, sample: e.target.value.trim() } })} data-testid="tpl-header-sample" />
+                  <div className="hlp">{i18next.t('The contact gets the {{kind}} with the message. The example is only for WhatsApp’s reviewer: you attach the actual {{kind}} each time you use the template in a flow.', { kind: t.header.kind.toLowerCase() })}</div>
+                </>
+              )}
+              {t.header?.kind === 'Text' ? (
+                <div className="mt-2 flex items-center gap-2" data-testid="tpl-title-row">
+                  <span className="shrink-0 text-[12.5px] font-semibold">{i18next.t('Title')}</span>
+                  <input className="fld" maxLength={LIMITS.header} value={t.header.text || ''} placeholder={i18next.t('Short title, up to 60 characters')} onChange={(e) => set({ header: { kind: 'Text', text: e.target.value } })} data-testid="tpl-title" />
+                  <button className="ib shrink-0" onClick={() => set({ header: undefined })} aria-label={i18next.t('Remove the title')}><Icon name="X" size={13} /></button>
+                </div>
+              ) : !t.header && <button className="mt-1.5 text-[12px] font-medium text-brand" onClick={() => set({ header: { kind: 'Text', text: '' } })} data-testid="tpl-add-title">{i18next.t('+ Add a title line instead')}</button>}
             </div>
             <div className="mb-4">
-              <div className="flex items-end"><div className="flex-1"><L part="body">{i18next.t('Body')}</L></div><button className="mb-1 text-[12px] font-medium text-brand" onClick={() => set({ body: `${t.body}{{${n + 1}}}` })} data-testid="tpl-add-var">{i18next.t('+ Add variable')} {`{{${n + 1}}}`}</button></div>
+              <div className="flex items-end gap-3"><div className="flex-1"><L part="body">{i18next.t('Body')}</L></div><button className="ai-btn mb-1" onClick={askTemplateDraft} data-tip={i18next.t('Describe the message in Glific AI and pick a draft')} data-testid="tpl-draft-ai"><Icon name="Sparkles" size={12} />{i18next.t('Draft with AI')}</button><button className="mb-1 text-[12px] font-medium text-brand" onClick={() => set({ body: `${t.body}{{${n + 1}}}` })} data-testid="tpl-add-var">{i18next.t('+ Add variable')} {`{{${n + 1}}}`}</button></div>
               <textarea className="fld" rows={5} value={t.body} onChange={(e) => set({ body: e.target.value })} placeholder={i18next.t('Hi {{first}}, your session is on {{second}}.', { first: '{{1}}', second: '{{2}}' })} data-testid="tpl-body" />
               <div className="hlp">{i18next.t('{{used}} / {{max}}. Variables like {{example}} are replaced with real values (a name, a date) when the message is sent.', { used: t.body.length, max: LIMITS.body, example: '{{1}}' })}</div>
               {n > 0 && (
@@ -151,12 +170,8 @@ export function TemplateWizard({ start, mode, from, onDone, onBack }: { start: T
             <div className="mb-4"><L opt part="footer">{i18next.t('Footer')}</L><input className="fld" maxLength={LIMITS.footer} value={t.footer || ''} placeholder={i18next.t('e.g. Reply STOP to opt out')} onChange={(e) => set({ footer: e.target.value })} /></div>
             <div className="mb-2">
               <L opt part="buttons">{i18next.t('What can the contact do with it?')}</L>
-              <div className="mb-2.5 grid grid-cols-4 gap-2" role="radiogroup" aria-label={i18next.t('Kind of buttons')}>
-                {BUTTON_MODES.map(([id, icon, title, sub]) => (
-                  <button key={id} role="radio" aria-checked={btnMode === id} className={`rounded-xl border p-2.5 text-left ${btnMode === id ? 'border-brand bg-hover ring-1 ring-brand' : 'border-line'}`} onClick={() => btnMode !== id && set({ buttons: firstButtons(id, forms) })} data-testid={`tpl-btn-${id}`}>
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-semibold"><Icon name={icon} size={13} color="#119656" />{title}</div><div className="mt-0.5 text-[11px] leading-snug text-mute">{sub}</div>
-                  </button>
-                ))}
+              <div className="mb-2.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label={i18next.t('Kind of buttons')}>
+                {BUTTON_MODES.map(([id, icon, title, sub]) => <Choice key={id} role="radio" on={btnMode === id} icon={icon} label={title} tip={sub} onClick={() => btnMode !== id && set({ buttons: firstButtons(id, forms) })} testid={`tpl-btn-${id}`} />)}
               </div>
               {btnMode === 'form' ? t.buttons.map((b, i) => (
                 <div key={i} className="grid grid-cols-2 gap-2" data-testid="tpl-form-row">

@@ -14,6 +14,10 @@
   and what is filled in so far.
 - **Help me write it** asks for one sentence about the message, then offers three wordings. Choosing one
   puts it into the open step's draft, where it can still be edited.
+- **Drafting a template.** "Draft with AI" in the template application opens the panel beside the form
+  (the form moves over; nothing sits on top of anything). The panel says it is drafting a new template,
+  offers three example requests, and answers every description with three wordings. "Use this in the
+  template" puts one into the form.
 - **Changes are proposals.** Steps the assistant adds or changes are drawn dashed on the canvas. Each can be
   kept or discarded; a bar offers Keep all / Discard all. A "Needs you" list links to steps that want a
   decision.

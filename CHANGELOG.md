@@ -2,6 +2,27 @@
 
 One entry per tagged version, describing what changed in the design. Newest first.
 
+## Unreleased: HSM template and translation feedback
+
+Waiting for review. Changes from the team's feedback on the HSM journeys, plus three on translation.
+
+- **Templates: less on the screen.** The history list is gone from a template; its three stages and their
+  times stay.
+- **Template library.** Two more filters next to the kinds: use case and language, both showing everything
+  to begin with. Choosing a language shows the ready-made templates in that language.
+- **Applying starts in the library.** "New template" opens the library first, with "Write my own" and
+  "Draft with AI" at the top. A ready-made template opens already filled in and can be submitted as it is.
+- **The application form.** The "let WhatsApp change the category" checkbox is removed (it happens anyway,
+  and the form says so in a line). Category and kind-of-button are small buttons whose explanations show
+  on hover. "Header" is now "Attachment" (none, image, video, document), with a title line as the
+  alternative. "Draft with AI" opens Glific AI beside the form: describe the message there, pick one of
+  three drafts, and it lands in the form.
+- **Translate** moved from the header into the language bar. Its dialog now leads with one recommended
+  action, "Auto-translate everything untranslated", with per-language progress below and the spreadsheet
+  options folded away.
+- **Languages that are behind the draft.** Each language tab shows how many texts it is behind, and each
+  step shows which languages are behind on it (`HI`, `MR`); clicking one opens that step's translation.
+
 ## Unreleased: HSM template journeys
 
 Waiting for review. Becomes the next `v0.x-hsm-template-journeys` tag once merged.

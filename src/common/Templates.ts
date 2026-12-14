@@ -69,8 +69,8 @@ export function problemsOf(t: Template, existing: string[], editing: boolean, fo
   for (let i = 1; i <= n; i++) if (!t.body.includes(`{{${i}}}`)) add('body', i18next.t('Variables must be numbered in order: {{variable}} is missing.', { variable: `{{${i}}}` }));
   if (!auth && (/^\s*\{\{\d+\}\}/.test(t.body) || /\{\{\d+\}\}\s*$/.test(t.body))) add('body', i18next.t('Body: a variable cannot be the very first or last thing in the message.'));
   for (let i = 0; i < n; i++) if (!t.samples[i]) add('samples', i18next.t('Give an example value for {{variable}}. WhatsApp reviewers need it.', { variable: `{{${i + 1}}}` }));
-  if (t.header?.kind === 'Text' && !t.header.text) add('header', i18next.t('Header: write the header text or remove the header.'));
-  if (t.header && t.header.kind !== 'Text' && !/^https:\/\/\S+\.\S+/.test(t.header.sample || '')) add('header', i18next.t('Header: add a link to an example {{kind}}. WhatsApp reviewers need to see one.', { kind: t.header.kind.toLowerCase() }));
+  if (t.header?.kind === 'Text' && !t.header.text) add('header', i18next.t('Title: write the title or remove it.'));
+  if (t.header && t.header.kind !== 'Text' && !/^https:\/\/\S+\.\S+/.test(t.header.sample || '')) add('header', i18next.t('Attachment: add a link to an example {{kind}}. WhatsApp reviewers need to see one.', { kind: t.header.kind.toLowerCase() }));
   if ((t.footer || '').length > LIMITS.footer) add('footer', i18next.t('Footer: over {{max}} characters.', { max: LIMITS.footer }));
   for (const b of t.buttons) {
     if (!b.text) add('buttons', i18next.t('A button has no label.'));
@@ -93,7 +93,7 @@ export function problemsOf(t: Template, existing: string[], editing: boolean, fo
   if (mode === 'cta' && (t.buttons.filter((b) => b.kind === 'url').length > 1 || t.buttons.filter((b) => b.kind === 'phone').length > 1)) add('buttons', i18next.t('One link and one phone number at most.'));
   if (auth && mode !== 'copy') add('buttons', i18next.t('A one-time code message has a “Copy code” button and no others.'));
   if (!auth && mode === 'copy') add('buttons', i18next.t('Only Authentication templates can have a “Copy code” button.'));
-  if (auth && t.header) add('header', i18next.t('A one-time code message cannot have a header.'));
+  if (auth && t.header) add('header', i18next.t('A one-time code message cannot have an attachment or a title.'));
   return out.filter((p, i) => out.findIndex((x) => x.text === p.text) === i);
 }
 
@@ -118,8 +118,8 @@ export function langProblems(t: Template, l: TplLang): string[] {
   const out: string[] = [];
   const need = partsToTranslate(t);
   if (!l.lang) out.push(i18next.t('Choose the language.'));
-  if (need.header && !(l.header || '').trim()) out.push(i18next.t('Translate the header.'));
-  if ((l.header || '').length > LIMITS.header) out.push(i18next.t('Header: over {{max}} characters.', { max: LIMITS.header }));
+  if (need.header && !(l.header || '').trim()) out.push(i18next.t('Translate the title.'));
+  if ((l.header || '').length > LIMITS.header) out.push(i18next.t('Title: over {{max}} characters.', { max: LIMITS.header }));
   if (!l.body.trim()) out.push(i18next.t('Translate the body.'));
   else if (varSet(l.body) !== varSet(t.body)) out.push(varCount(t.body) ? i18next.t('Keep the same variables as the original: {{list}}', { list: Array.from({ length: varCount(t.body) }, (_, i) => `{{${i + 1}}}`).join(' ') }) : i18next.t('The original has no variables, so the translation cannot have any.'));
   if (l.body.length > LIMITS.body) out.push(i18next.t('Body: over {{max}} characters.', { max: LIMITS.body }));

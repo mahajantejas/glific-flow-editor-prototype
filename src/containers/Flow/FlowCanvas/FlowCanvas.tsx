@@ -2,7 +2,7 @@
 import { applyNodeChanges, Background, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, MarkerType, MiniMap, Panel, Position, ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow, useViewport, type Edge, type EdgeProps, type Node } from '@xyflow/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from 'i18next';
-import { layout } from '../../../common/FlowEngine';
+import { behindOf, langCode, langsStarted, layout } from '../../../common/FlowEngine';
 import { canEdit, nodeOf, uid, useStore, type FlowNode } from '../../../store/FlowStore';
 import { changedSteps } from '../../../services/Journey';
 import { DEFS, msgType, nextSteps, nodeColor } from '../../../common/StepRegistry';
@@ -88,6 +88,10 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
   // why the step is outlined, said in words as well as colour
   const mark = useStore((s) => (s.highlight?.stepIds.includes(id) ? s.highlight.level : null));
   const changed = useStore((s) => changedSteps(s).has(id));
+  // languages whose translation of this step is behind the draft: all of them on the default tab, only the one being shown otherwise.
+  // Kept as one string so the step is redrawn only when it changes.
+  const behind = useStore((s) => (s.lang === 'base' ? langsStarted(s.flow) : [s.lang]).map((l) => { const b = behindOf(s.flow, l, id); return b.missing + b.stale ? `${l}:${b.missing}:${b.stale}` : ''; }).filter(Boolean).join('|'));
+  const viewing = useStore((s) => s.lang);
   if (!node) return null;
   // a message with buttons shows as an interactive message, however it was created
   const vt = node.type === 'send_msg' || node.type === 'send_interactive_msg' ? msgType(node.config) : node.type;
@@ -124,6 +128,19 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
       </div>
       <div className="px-2.5 pt-2 pb-2 text-[12.5px] leading-snug break-words text-ink/90"><SavedInfoText text={d.summary(node.config)} small /></div>
       {vars.length > 0 && <div className="mx-2.5 mb-2 flex flex-wrap items-center gap-1" data-testid="node-vars">{vars.slice(0, 2).map(([v, tip]) => <VarChip key={v} v={v} tip={tip} small />)}{vars.length > 2 && <span className="text-[10.5px] text-mute">+{vars.length - 2}</span>}</div>}
+      {behind && (
+        <div className="mx-2.5 mb-2 flex flex-wrap items-center gap-1 text-[10.5px] text-[#92400e]" data-testid="node-langs">
+          <Icon name="Languages" size={11} />
+          {behind.split('|').map((x) => {
+            const [l, missing, stale] = x.split(':');
+            const why = [+missing ? t('{{n}} not translated', { n: missing }) : '', +stale ? t('{{n}} out of date', { n: stale }) : ''].filter(Boolean).join(', ');
+            return (
+              <button key={l} className="nodrag rounded border border-amber/50 bg-amber/10 px-1 leading-[15px] font-semibold hover:bg-amber/25" onClick={(e) => { e.stopPropagation(); const st = useStore.getState(); useStore.setState({ lang: l, selectedId: id, editing: canEdit(st) ? { id } : null, highlight: null }); }}
+                data-tip={t('{{lang}} is behind the draft here: {{why}}. Click to translate.', { lang: l, why })} aria-label={t('{{lang}} is behind the draft here: {{why}}. Click to translate.', { lang: l, why })} data-testid={`node-lang-${l}`}>{viewing === 'base' ? langCode(l) : why}</button>
+            );
+          })}
+        </div>
+      )}
       {problems.length > 0 && <div className="mx-2.5 mb-2 flex items-center gap-1 rounded-md bg-amber/15 px-1.5 py-0.5 text-[11px] font-medium text-amber"><Icon name="TriangleAlert" size={11} />{t('Not finished: {{problem}}', { problem: problems[0] })}</div>}
       <div className="flex border-t border-line">
         {node.exits.map((e) => (

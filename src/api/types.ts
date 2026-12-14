@@ -72,9 +72,12 @@ export type SampleContact = { id: string; name: string; note: string; phone: str
 
 /* ---------- AI ---------- */
 export type MessageDraft = { text: string; buttons?: string[] };
+/** One wording of a template, ready for the application form: numbered variables, an example value for each, optional quick replies. */
+export type TemplateDraft = { body: string; samples: string[]; buttons?: string[]; footer?: string };
 export type ReviewItem = { text: string; nodeId: string };
 export type ChatCard =
   | { kind: 'drafts'; drafts: MessageDraft[] }
+  | { kind: 'tpl_drafts'; drafts: TemplateDraft[] }
   | { kind: 'review'; review: ReviewItem[] }
   | { kind: 'explain'; lines: string[] }
   /** An AI test in progress or finished: its scenarios, their results and the suggestions. `stage` 1 drafting, 2 running, 3 summing up, 4 done. */

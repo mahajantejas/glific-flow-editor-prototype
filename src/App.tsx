@@ -4,6 +4,7 @@ import { Assistant } from './containers/Flow/FlowAssistant/FlowAssistant';
 import { CanvasDirection } from './containers/Flow/FlowCanvas/FlowCanvas';
 import { NodeEditor } from './containers/Flow/NodeEditor/NodeEditor';
 import { useStore } from './store/FlowStore';
+import { behindOf, langsStarted } from './common/FlowEngine';
 import { type Sheet } from './store/FlowStore';
 import { Phone } from './components/simulator/Simulator';
 import { exportFlow, FlowSettings, ImportDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
@@ -48,7 +49,6 @@ function Header() {
           {items.map((it, i) => (!it ? null : it[0] === '—' ? <div key={i} className="my-1 border-t border-line" /> : <button key={i} className="block min-h-11 w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={it[1]} data-testid={it[2]}>{it[0]}</button>))}
         </Pop>
       </div>
-      <button className="btn-plain !px-2" onClick={sheet('translate')} data-testid="translate-btn"><Icon name="Languages" size={14} />{t('Translate')}</button>
       <ActionBar />
     </div>
   );
@@ -163,19 +163,35 @@ function GlobalRail() {
   );
 }
 
+/** The languages of the flow. Each tab says how far that language is behind the draft, and Translate sits with them. */
 function LangBar() {
   const lang = useStore((s) => s.lang);
   const langs = useStore((s) => s.assets.languages);
+  const flow = useStore((s) => s.flow);
   const set = useStore((s) => s.set);
+  const started = langsStarted(flow);
+  const behind = (l: string) => { const b = behindOf(flow, l); return { ...b, n: b.missing + b.stale }; };
+  const now = lang !== 'base' ? behind(lang) : null;
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-line bg-white px-3 py-1 text-[12px]">
+    <div className="flex shrink-0 items-center gap-1 border-b border-line bg-white px-3 py-1 text-[12px]" data-testid="lang-bar">
       <Icon name="Languages" size={13} className="text-mute" />
-      {['base', ...langs].map((l) => (
-        <button key={l} className={`rounded-md px-2 py-0.5 ${lang === l ? 'bg-hover font-semibold text-brand' : 'text-mute hover:text-ink'}`} onClick={() => set({ lang: l })} data-testid={`lang-${l}`}>
-          {l === 'base' ? t('Default') : l}
-        </button>
-      ))}
-      {lang !== 'base' && <span className="ml-2 rounded bg-yellow-100 px-1.5 py-0.5 text-[11px]">{t('Showing {{lang}}: open a step to check or edit its translation. Use Translate to fill in what is missing.', { lang })}</span>}
+      {['base', ...langs].map((l) => {
+        const b = l !== 'base' && started.includes(l) ? behind(l) : null;
+        return (
+          <button key={l} className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${lang === l ? 'bg-hover font-semibold text-brand' : 'text-mute hover:text-ink'}`} onClick={() => set({ lang: l })}
+            data-tip={b?.n ? t('{{lang}} is behind the draft: {{missing}} not translated, {{stale}} out of date', { lang: l, missing: b.missing, stale: b.stale }) : undefined} data-testid={`lang-${l}`}>
+            {l === 'base' ? t('Default') : l}
+            {b && b.n > 0 && <span className="rounded-full bg-amber/15 px-1 text-[10px] leading-[14px] font-semibold text-[#92400e]" data-testid={`lang-behind-${l}`}>{b.n}</span>}
+          </button>
+        );
+      })}
+      <span className="mx-1 h-4 w-px bg-line" />
+      <button className="flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-brand hover:bg-hover" onClick={() => set({ sheet: 'translate', sheetArg: null })} data-testid="translate-btn"><Icon name="Sparkles" size={12} />{t('Translate')}</button>
+      {now && (
+        <span className="ml-2 rounded bg-yellow-100 px-1.5 py-0.5 text-[11px]" data-testid="lang-note">
+          {now.n ? t('Showing {{lang}}: {{n}} texts are behind the draft. Steps that need it are marked; open one to translate it.', { lang, n: now.n }) : t('Showing {{lang}}: everything is translated. Open a step to check or edit its translation.', { lang })}
+        </span>
+      )}
     </div>
   );
 }
