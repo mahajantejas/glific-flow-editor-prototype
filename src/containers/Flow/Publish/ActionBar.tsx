@@ -27,7 +27,7 @@ export function ActionBar() {
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Publish journey')} data-testid="action-bar">
       <button className="btn-quiet" onClick={previewDraft} aria-pressed={tryRun?.kind === 'draft'} data-testid="preview-btn"><Icon name="Play" size={14} />{t('Preview draft')}</button>
       <button className="btn-quiet !font-medium" onClick={() => set({ side: side === 'versions' ? null : 'versions' })} aria-expanded={side === 'versions'} aria-label={t('Version history: {{summary}}', { summary })} data-testid="versions-btn"><Icon name="History" size={14} /><span data-testid="summary">{summary}</span></button>
-      <button className="btn-quiet" onClick={() => openReview('publish')} data-testid="publish-btn">{t('Publish')}</button>
+      <button className="btn-quiet" onClick={() => (side === 'publish' ? set({ side: null }) : openReview('publish'))} aria-expanded={side === 'publish'} style={side === 'publish' ? { background: '#edf6f2', borderColor: '#119656' } : undefined} data-testid="publish-btn">{t('Publish')}</button>
       <button className="btn-main" onClick={() => openReview('top')} data-testid="review-btn">{t('Review')}</button>
     </div>
   );

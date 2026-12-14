@@ -103,7 +103,7 @@ CONTRIBUTING.md         Branches, reviews, tags, publishing
 | AI assistant side panel, keep or discard changes | `containers/Flow/FlowAssistant`, `FlowCanvas` | Interaction reference only | Scripted. The reply shape in `src/api/types.ts` is the contract to keep. [spec](docs/specs/assistant.md) |
 | Review panel and checks | `containers/Flow/Publish/ReviewPanel.tsx`, `common/Publish.ts` | Ready to port | Where the rules live (browser or backend) is an open question. [spec](docs/specs/publish-journey.md) |
 | Translate dialog, language bar, out-of-date flags, "behind the draft" markers on tabs and steps | `FlowPanels`, `App.tsx`, `FlowCanvas` | Ready to port | Translations are placeholders; CSV not built. [spec](docs/specs/translation.md) |
-| Action bar, publish as test version, publish as live version, version history | `containers/Flow/Publish`, `common/Publish.ts` | Ready to port | Draft, test version, live. Backend behind them is mocked in `api/publish.ts`. [spec](docs/specs/publish-journey.md) |
+| Action bar, Publish panel (test version, live version, share), version history | `containers/Flow/Publish`, `common/Publish.ts` | Ready to port | Draft, test version, live. Backend behind them is mocked in `api/publish.ts`. [spec](docs/specs/publish-journey.md) |
 | AI test of a draft | `containers/Flow/FlowAssistant`, `services/Journey.ts` | Interaction reference only | Scripted: four scenarios, three suggestions; never changes the flow |
 | Flows list | `containers/FlowList` | Interaction reference only | Rows are sample data |
 | Changes to the draft (inside Version history) | `FlowPanels`, `Publish/VersionHistory.tsx` | Interaction reference only | Kept in the browser, not saved revisions |
