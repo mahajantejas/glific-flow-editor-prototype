@@ -21,6 +21,7 @@ const groupTitle = (code: string, n: number, first: string) => ({
   saved_info_may_be_empty: t('{{n}} pieces of saved info can be empty', { n }),
   template_rejected: t('{{n}} templates were rejected by WhatsApp', { n }),
   template_pending: t('{{n}} templates are waiting for WhatsApp', { n }),
+  template_category_changed: t('WhatsApp changed the category of {{n}} templates', { n }),
   target_deleted: t('{{n}} things this flow uses no longer exist', { n }),
   keyword_clash: t('{{n}} keywords already start another flow', { n }),
   outside_24h_no_template: t('{{n}} messages would be refused by WhatsApp', { n }),

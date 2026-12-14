@@ -34,6 +34,10 @@ design question.
 | 27 | New components follow glific-frontend's shape: a folder per feature, one component per file, named arrow-function exports, a `Props` interface. | New code should be the easiest code to port; older files were left as they are. |
 | 28 | One readiness object per flow version, worked out in one place and read by the pill, the panel and every sheet. | Two surfaces that count differently is how the old editor lost trust. |
 | 29 | A live flow is only changed through a draft, and every go-live makes a numbered version that can be made live again. | An edit should never reach contacts by accident, and a bad update needs a way back. |
+| 30 | An approved template is never edited in place. A change, including getting back to a cheaper category, is a new template that starts as a copy. | WhatsApp does not let an approved template change category, and the original keeps sending while the new one is reviewed. One rule for every provider. |
+| 31 | A category WhatsApp changed is "Worth a look", not "Must fix", and stays flagged until the user says "keep it". | The message is still delivered; what changes is the price. People asked to know, not to be stopped. |
+| 32 | A language variant is written on its own screen with every piece of wording beside the original. | A body-only box in a side panel left footers and buttons untranslated (team feedback on the HSM journeys). |
+| 33 | A template has one kind of button, chosen by what the contact should be able to do. | Matches what Glific sends today and keeps the choice to one question. |
 | 30 | Evidence of trying belongs to the draft as it was; any later edit makes it stale. | "Tried" should mean this version was tried. |
 | 31 | AI proposals sit on the canvas as dashed steps and are ignored by checks, versions and the diff until applied. | The AI never changes the flow without acceptance. |
 

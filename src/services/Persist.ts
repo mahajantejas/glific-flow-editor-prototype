@@ -4,7 +4,8 @@
 // reload, a second tab or a dropped connection never loses work; this file sidesteps all three.
 import { useStore } from '../store/FlowStore';
 
-const KEY = 'glific-flow-editor:journey:v1';
+// v2: templates gained categories changes, languages with every part translated, and WhatsApp forms; older saves lack them.
+const KEY = 'glific-flow-editor:journey:v2';
 const PICK = ['flow', 'past', 'future', 'pub', 'assets', 'proto', 'notifications'] as const;
 
 /** What was saved by an earlier visit, or null. */

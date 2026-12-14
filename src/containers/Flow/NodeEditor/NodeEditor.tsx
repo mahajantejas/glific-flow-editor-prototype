@@ -8,7 +8,8 @@ import { nodeOf, uid, useStore, type Flow } from '../../../store/FlowStore';
 import { ATTACHMENT_TYPES, DEFS, docsUrl, DURATIONS, isInteractive, isReq, LIMITS, listSections, mediaOnly, msgType, nodeColor, OPERATORS, replyMode, titleCase, type Field, type ListSection, type NodeDef, type Rule } from '../../../common/StepRegistry';
 import { createAssistant, createInteractiveTemplate, createNamedAsset, saveTemplate } from '../../../api';
 import type { Assets, Interactive, NamedAssetKind } from '../../../api/types';
-import { StatusChip, TemplateManager, TplPreview, varCount } from '../../HSM/TemplateManager/TemplateManager';
+import { CategoryChip, StatusChip, TemplateManager, TplPreview } from '../../HSM/TemplateManager/TemplateManager';
+import { blankTemplate, varCount } from '../../../common/Templates';
 import { Button, Check, Chip, Drop, Icon, NodePicker, Pop, Sel } from '../../../components/UI/UI';
 import { PreviewAs, SavedInfoInput, SavedInfoScope, SavedInfoText, usePreviewResolver, type SavedInfoInputHandle } from '../../../components/UI/SavedInfo';
 import { ADD_SAVED_INFO_LABEL } from '../../../common/constants';
@@ -296,7 +297,7 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
   const assets = useStore((s) => s.assets);
   const ta = useRef<SavedInfoInputHandle>(null);
   const [emoji, setEmoji] = useState(false);
-  const [manage, setManage] = useState(false);
+  const [manage, setManage] = useState<'' | 'list' | 'fix' | 'new'>('');
   const [creating, setCreating] = useState(false);
   const text: string = c.text || '';
   const buttons: string[] = c.buttons || [];
@@ -332,12 +333,27 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
           {tpl ? (
             <div className="rounded-xl border border-line p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[13.5px] font-semibold">{tpl.name}</span><span className="rounded bg-page px-1.5 py-px text-[10.5px] text-mute">{tpl.category}</span><StatusChip s={tpl.status} />
+                <span className="font-mono text-[13.5px] font-semibold">{tpl.name}</span><CategoryChip t={tpl} /><StatusChip s={tpl.status} />
                 <span className="flex-1" />
-                <button className="rounded-lg border border-brand px-2.5 py-1 text-[12.5px] font-medium text-brand hover:bg-hover" onClick={() => setManage(true)} data-testid="tpl-browse">{t('Change or manage')}</button>
+                <button className="rounded-lg border border-brand px-2.5 py-1 text-[12.5px] font-medium text-brand hover:bg-hover" onClick={() => setManage('list')} data-testid="tpl-browse">{t('Change or manage')}</button>
               </div>
-              <div className="mt-1 text-[11.5px] text-mute">{t('Languages: {{langs}}. Each contact gets the version in their language.', { langs: [tpl.language, ...tpl.langs.map((l) => `${l.lang}${l.status !== 'Approved' ? ` (${l.status.toLowerCase()})` : ''}`)].join(', ') })}</div>
-              {tpl.status !== 'Approved' && <div className="mt-2 rounded-lg bg-amber/10 px-2 py-1.5 text-[12.5px] text-amber">{t('This template is {{status}}, so WhatsApp will not deliver it yet.', { status: tpl.status.toLowerCase() })} {tpl.reason || ''}</div>}
+              <div className="mt-1 text-[11.5px] text-mute">{t('Languages: {{langs}}. Each contact gets the version in their language.', { langs: [tpl.language, ...tpl.langs.map((l) => `${l.lang}${l.status !== 'Approved' ? ` (${l.status.toLowerCase()})` : ''}`)].join(', ') })} <button className="font-medium text-brand" onClick={() => setManage('list')} data-testid="tpl-step-languages">{t('Add a language')}</button></div>
+              {tpl.status !== 'Approved' && (
+                <div className="mt-2 rounded-lg bg-amber/10 px-2 py-1.5 text-[12.5px] text-amber" data-testid="tpl-step-status">
+                  {t('This template is {{status}}, so WhatsApp will not deliver it yet.', { status: tpl.status.toLowerCase() })} {tpl.reason || ''}
+                  <div className="mt-1.5">
+                    {(tpl.status === 'Rejected' || tpl.status === 'Failed') && <button className="ai-btn" onClick={() => setManage('fix')} data-testid="tpl-step-fix"><Icon name="Pencil" size={12} />{tpl.status === 'Failed' ? t('Submit again') : t('Edit and resubmit')}</button>}
+                    {tpl.status === 'Pending' && <button className="ai-btn" onClick={() => setManage('list')} data-testid="tpl-step-track"><Icon name="Clock" size={12} />{t('See where it stands')}</button>}
+                    {tpl.status === 'Deleted' && <button className="ai-btn" onClick={() => setManage('list')}>{t('Choose another template')}</button>}
+                  </div>
+                </div>
+              )}
+              {tpl.status === 'Approved' && tpl.categoryChange && !tpl.categoryChange.accepted && (
+                <div className="mt-2 rounded-lg bg-amber/10 px-2 py-1.5 text-[12.5px] text-amber" data-testid="tpl-step-category">
+                  {t('WhatsApp put this template in {{to}}, not {{from}}. It still sends, at the {{to}} price.', { to: tpl.category, from: tpl.categoryChange.from })} <button className="font-semibold underline" onClick={() => setManage('list')}>{t('See your options')}</button>
+                </div>
+              )}
+              {tpl.buttons.some((b) => b.kind === 'form') && <div className="mt-2 rounded-lg bg-page px-2 py-1.5 text-[12px] text-mute" data-testid="tpl-step-form"><Icon name="ClipboardList" size={12} className="mr-1 inline" />{t('The button opens the form “{{form}}”. The answers come back as a reply: add a “Wait for Response” step next to save them.', { form: tpl.buttons.find((b) => b.kind === 'form')!.value })}</div>}
               {varCount(tpl.body) > 0 && (
                 <div className="mt-3">
                   <div className="mb-1 text-[12.5px] font-semibold">{t('Fill in the variables')}<Tag req /></div>
@@ -352,10 +368,10 @@ function Composer({ c, set, nodeId }: { c: C; set: SetFn; nodeId: string }) {
             <div className="rounded-xl border border-dashed border-line p-4 text-center">
               <div className="mb-2 text-[13px] text-mute">{t('Pick one of your templates.')}</div>
               <div className="mx-auto max-w-sm text-left"><Combo value="" onChange={(n) => n && set({ template: n, templateVars: [], attachments: [] })} options={assets.templates.filter((t) => t.status !== 'Deleted').map((t) => t.name)} placeholder={t('Search your templates')} /></div>
-              <button className="mt-2 text-[12.5px] font-medium text-brand" onClick={() => setManage(true)} data-testid="tpl-browse">{t('Create or manage templates')}</button>
+              <div className="mt-2 flex items-center justify-center gap-3"><button className="text-[12.5px] font-medium text-brand" onClick={() => setManage('new')} data-testid="tpl-apply">{t('Apply for a new template')}</button><span className="text-line">|</span><button className="text-[12.5px] font-medium text-brand" onClick={() => setManage('list')} data-testid="tpl-browse">{t('See all templates and their status')}</button></div>
             </div>
           )}
-          {manage && <TemplateManager current={c.template} onClose={() => setManage(false)} onPick={(n) => set({ template: n, templateVars: [], attachments: [] })} />}
+          {manage && <TemplateManager current={c.template} start={manage === 'list' ? undefined : manage} onClose={() => setManage('')} onPick={(n) => set({ template: n, templateVars: [], attachments: [] })} />}
         </div>
       ) : kind === 'saved' ? (
         <div data-testid="saved-section">
@@ -469,7 +485,7 @@ function CreateAsset({ kind, onDone, onClose }: { kind: 'interactive' | 'templat
   const valid = name.trim() && body.trim() && (!isI || opts.filter((o) => o.trim()).length >= 1);
   const save = () => {
     if (isI) { const item = { name: name.trim(), kind: type as Interactive['kind'], body, options: opts.map((o) => o.trim()).filter(Boolean) }; addAsset('interactives', item); void createInteractiveTemplate(item); }
-    else { const item = { name: name.trim(), body, status: 'Pending' as const }; addAsset('templates', item); void saveTemplate(item); }
+    else { const item = blankTemplate({ name: name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'), body, submittedAt: Date.now() }); addAsset('templates', item); void saveTemplate(item); onDone(item.name); return; }
     onDone(name.trim());
   };
   return (
