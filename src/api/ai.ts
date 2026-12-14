@@ -81,7 +81,7 @@ export async function askFlowAssistant(text: string, { flow, lang, assets }: { f
     return { text: `I added ${ops.filter((o) => o.op === 'add').length} steps: a baby-age question with a retry for unclear replies, saving the answer to the contact, logging the registration to your sheet, and handing over to the weekly tips flow. Nothing is final: each new step is dashed until you keep or discard it.`, card: { kind: 'review', review } , ops, opsLabel: 'AI: built the next part of the flow', focusNodeId: (ops.find((o) => o.op === 'add') as any)?.node.id };
   } else if (/check|problem|issue|error|wrong|fix|review|stuck/.test(t)) {
     void lang; void assets;
-    return { text: 'I opened the readiness panel. It lists what must be fixed before going live, and what is worth a look. Select a row and I will show you the step; where I can, I will propose a fix.', openReadiness: true };
+    return { text: 'I opened Review. Its checks list what must be fixed before publishing, and what is worth a look. Select a row and I will show you the step. When the checks pass, “Let AI test this flow” runs a few conversations through the draft.', openReview: true };
   } else if (/explain|summar|what does|handover|document/.test(t)) {
     return { text: `“${flow.name}” in plain words:`, card: { kind: 'explain', lines: explain(flow) }  };
   } else if (/translat|hindi|marathi/.test(t)) {

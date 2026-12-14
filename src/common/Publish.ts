@@ -1,5 +1,6 @@
-// The journey from "finished building" to "live", and back again. Pure functions over FlowState, no React and no store,
-// so the same checks and stage actions can later be offered to the backend or to an agent.
+// The publish journey: a flow is a Draft, and may also have a Test version and a Live version.
+// Pure functions over FlowState, no React and no store, so check, publish as test version, publish as live version and
+// go back can later be offered to the backend or to an agent as they are.
 // Spec: docs/specs/publish-journey.md.
 import { t } from 'i18next';
 import type { Assets, SampleContact } from '../api/types';
@@ -9,74 +10,62 @@ import { buildCatalogue, noSamples, referencesInNode, resolveReference } from '.
 import { DEFS, isRouter, OPERATORS, type Rule } from './StepRegistry';
 
 /* ---------------- data model ---------------- */
-export type FlowStatus = 'not_live' | 'waiting' | 'live' | 'off';
 /** The steps, paths, keywords and translations of one flow: the editor's working model, saved as Glific flow JSON. */
 export type FlowDefinition = Flow;
+export type Level = 'must_fix' | 'worth_a_look';
 
 export interface Finding {
   /** Stable name of the check, e.g. 'saved_info_missing'. */
   code: string;
-  level: 'blocker' | 'advisory' | 'suggestion';
-  /** One finding may cover many steps (a grouped row). Empty when it is about the flow itself, such as a keyword. */
+  level: Level;
+  /** One finding may cover several steps (a grouped row). Empty when it is about the flow itself, such as a keyword. */
   stepIds: string[];
+  /** What is wrong. */
   title: string;
   /** What the recipient would experience. */
   why: string;
-  fixLabel: string;
-  setAside?: { note: string };
-  /** Suggestions only: which AI pass made it. */
-  pass?: string;
+  /** "Worth a look" only: the user chose "ignore this". It comes back if the step changes. */
+  ignored?: boolean;
   /** Identifies this finding across re-checks: the code plus what it is about. */
   key: string;
   /** One line per step, shown when the row is expanded. */
   lines?: { stepId: string; text: string }[];
-  /** Where "Show me" goes when the finding is not about a step. */
+  /** Where the row leads when the finding is not about a step. */
   target?: 'settings';
-  /** Suggestions only: the change the AI proposes for the step. */
-  patch?: Record<string, any>;
 }
-export interface TryRecord {
-  id: string;
-  kind: 'editor' | 'whatsapp' | 'invite' | 'scenarios';
-  who: string;
-  at: string;
-  language?: string;
-  paths: number;
-  notes?: { stepId: string; text: string; resolved?: boolean }[];
-  /** The edit count of the draft this record was made on. A record made on an earlier edit is stale. */
-  rev: number;
-  /** Which endings were reached, so two records that tried the same path count once. */
-  pathKeys: string[];
-  /** Invitations sent, nobody has tried yet. */
-  waiting?: boolean;
-  /** Invitation links were ended. */
-  stopped?: boolean;
-}
-export interface Scenario { id: string; name: string; result: 'pass' | 'fail' | 'not_run'; failedStepId?: string; /** The reply path taken at each question, in order. */ replies: string[] }
 export interface FlowSettings { onOtherKeyword: 'switch' | 'ignore'; runInBackground: boolean }
-export interface Readiness {
-  findings: Finding[];
-  tried: TryRecord[];
-  aiReview: { ranAt: string; passes: string[]; applied: number; setAside: number } | null;
-  pathsTotal: number;
-  pathsTried: number;
+/** A numbered, frozen copy of the flow. The number is given when a draft is published as a test version, or straight to live. */
+export interface Version {
+  number: number;
+  definition: FlowDefinition;
+  createdBy: string;
+  /** When it was published (as a test version, if it was one). */
+  createdAt: string;
+  madeLiveAt: string | null;
+  liveUntil: string | null;
+  note: string;
+  wasTestVersion: boolean;
 }
-export interface Version { number: number; author: string; at: string; note: string; definition: FlowDefinition; evidence: Readiness }
-export interface Draft { definition: FlowDefinition; savedAt: string; readiness: Readiness }
 export interface FlowState {
-  status: FlowStatus;
-  liveVersion: Version | null;
-  draft: Draft | null;
-  versions: Version[];
-  settings: FlowSettings | null;
+  name: string;
   keywords: string[];
-  purpose: string;
-  scenarios: Scenario[];
+  channel: 'whatsapp' | 'web';
+  /** The working copy. `baseVersion` is the numbered version it was last published as or opened from. */
+  draft: { definition: FlowDefinition; savedAt: string; changesSinceBase: number; baseVersion: number | null };
+  /** At most one. */
+  testVersion: Version | null;
+  liveVersion: Version | null;
+  /** Every numbered version, newest first. */
+  versions: Version[];
+  testLinkEnabled: boolean;
+  testKeyword: string | null;
+  /** Asked once, at the first live publish. */
+  settings: FlowSettings | null;
+  /** Mock: people in the live flow now. */
   activeContacts: number;
-  usedBy: { keywords: number; scheduledSends: number; parentFlows: number };
 }
 
-export const keywordsOf = (flow: Flow) => flow.keywords.split(',').map((k) => k.trim()).filter(Boolean);
+export const keywordsOf = (flow: Pick<Flow, 'keywords'>) => flow.keywords.split(',').map((k) => k.trim()).filter(Boolean);
 
 /* ---------------- proposals ---------------- */
 /** The flow without the AI changes that are still waiting for Apply or Discard. Checks and versions use this: a proposal changes nothing until it is accepted. */
@@ -106,10 +95,10 @@ export type CheckEnv = {
   repeatLimit?: number;
 };
 
-/** Blockers first; within a level, problems that stop delivery come before problems with content. */
-const ORDER = ['template_rejected', 'outside_24h_no_template', 'target_deleted', 'sheet_no_access', 'form_not_published', 'keyword_clash', 'saved_info_missing', 'required_field_empty',
+/** Must fix first; within a level, problems that stop delivery come before problems with content. */
+const ORDER = ['template_rejected', 'outside_24h_no_template', 'form_not_published', 'target_deleted', 'sheet_no_access', 'keyword_clash', 'saved_info_missing', 'required_field_empty',
   'template_pending', 'template_category_changed', 'reply_no_exit', 'loop_limit', 'saved_info_may_be_empty', 'translation_missing', 'step_not_connected', 'reply_words_narrow'];
-const LEVEL = { blocker: 0, advisory: 1, suggestion: 2 };
+const LEVEL: Record<Level, number> = { must_fix: 0, worth_a_look: 1 };
 
 const clip = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 /** How a step is named in a finding: its kind and, when it has one, the start of its text. */
@@ -140,7 +129,7 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
 
     // required_field_empty
     const missing = d.check?.(c) || [];
-    if (missing.length) add({ code: 'required_field_empty', level: 'blocker', key: `required_field_empty:${n.id}`, stepId: n.id, line: missing.join(' '), title: t('{{step}} is missing something', { step: name }), why: t('The flow would stop at this step, or send something unfinished.'), fixLabel: t('Finish the step') });
+    if (missing.length) add({ code: 'required_field_empty', level: 'must_fix', key: `required_field_empty:${n.id}`, stepId: n.id, line: missing.join(' '), title: t('{{step}} is missing something', { step: name }), why: t('The flow would stop at this step, or send something unfinished.') });
 
     // saved info: missing blocks, possibly empty is worth a look
     const refs = referencesInNode(n);
@@ -149,8 +138,8 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
       for (const ref of refs) {
         const r = resolveReference(ref, catalogue);
         const source = ref.path.startsWith('contact.') ? t('the contact profile') : t('this flow');
-        if (r.status === 'broken') add({ code: 'saved_info_missing', level: 'blocker', key: `saved_info_missing:${ref.path}`, stepId: n.id, line: name, title: t('{{label}} was deleted from {{source}}', { label: r.label, source }), why: t('People would see the raw code in the message instead of their own details.'), fixLabel: t('Choose something else') });
-        else if (r.status !== 'ok' && !ref.fallback) add({ code: 'saved_info_may_be_empty', level: 'advisory', key: `saved_info_may_be_empty:${ref.path}:${n.id}`, stepId: n.id, line: name, title: t('{{label}} can be empty here', { label: r.label }), why: t('People would see a blank in the message.'), fixLabel: t('Add a fallback') });
+        if (r.status === 'broken') add({ code: 'saved_info_missing', level: 'must_fix', key: `saved_info_missing:${ref.path}`, stepId: n.id, line: name, title: t('{{label}} was deleted from {{source}}', { label: r.label, source }), why: t('People would see the raw code in the message instead of their own details.') });
+        else if (r.status !== 'ok' && !ref.fallback) add({ code: 'saved_info_may_be_empty', level: 'worth_a_look', key: `saved_info_may_be_empty:${ref.path}:${n.id}`, stepId: n.id, line: name, title: t('{{label}} can be empty here', { label: r.label }), why: t('People would see a blank in the message.') });
       }
     }
 
@@ -158,20 +147,23 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
     const tplName = c.useTemplate || n.type === 'send_broadcast' ? c.template : '';
     if (tplName) {
       const tpl = assets.templates.find((x) => x.name === tplName);
-      if (!tpl || tpl.status === 'Deleted') add({ code: 'target_deleted', level: 'blocker', key: `target_deleted:template:${tplName}`, stepId: n.id, line: name, title: t('{{name}} no longer exists', { name: t('Template {{name}}', { name: tplName }) }), why: t('The message would not be sent.'), fixLabel: t('Choose another') });
-      else if (tpl.status === 'Rejected' || tpl.status === 'Failed') add({ code: 'template_rejected', level: 'blocker', key: `template_rejected:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} was rejected by WhatsApp', { name: tplName }), why: t('WhatsApp would refuse the message, so people would hear nothing.'), fixLabel: t('Fix or replace the template') });
-      else if (tpl.status === 'Pending') add({ code: 'template_pending', level: 'advisory', key: `template_pending:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} is waiting for WhatsApp', { name: tplName }), why: t('Until WhatsApp approves it, this message is not delivered.'), fixLabel: t('Open the step') });
-      else if (tpl.categoryChange && !tpl.categoryChange.accepted) add({ code: 'template_category_changed', level: 'advisory', key: `template_category_changed:${tplName}`, stepId: n.id, line: name, title: t('WhatsApp moved template {{name}} to {{category}}', { name: tplName, category: tpl.category }), why: t('The message is still delivered, but each one is charged at the {{category}} price instead of {{from}}.', { category: tpl.category, from: tpl.categoryChange.from }), fixLabel: t('Open the step') });
+      if (!tpl || tpl.status === 'Deleted') add({ code: 'target_deleted', level: 'must_fix', key: `target_deleted:template:${tplName}`, stepId: n.id, line: name, title: t('{{name}} no longer exists', { name: t('Template {{name}}', { name: tplName }) }), why: t('The message would not be sent.') });
+      else if (tpl.status === 'Rejected' || tpl.status === 'Failed') add({ code: 'template_rejected', level: 'must_fix', key: `template_rejected:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} was rejected by WhatsApp', { name: tplName }), why: t('WhatsApp would refuse the message, so people would hear nothing.') });
+      else if (tpl.status === 'Pending') add({ code: 'template_pending', level: 'worth_a_look', key: `template_pending:${tplName}`, stepId: n.id, line: name, title: t('Template {{name}} is waiting for WhatsApp', { name: tplName }), why: t('Until WhatsApp approves it, this message is not delivered.') });
+      else if (tpl.categoryChange && !tpl.categoryChange.accepted) add({ code: 'template_category_changed', level: 'worth_a_look', key: `template_category_changed:${tplName}`, stepId: n.id, line: name, title: t('WhatsApp moved template {{name}} to {{category}}', { name: tplName, category: tpl.category }), why: t('The message is still delivered, but each one is charged at the {{category}} price instead of {{from}}.', { category: tpl.category, from: tpl.categoryChange.from }) });
     }
 
-    // TODO(engineering): form_not_published. The prototype has no WhatsApp form step yet; when it does, a form in draft blocks here.
+    // a template button that opens a WhatsApp form which is still a draft
+    if (tplName) for (const b of assets.templates.find((x) => x.name === tplName)?.buttons || []) {
+      if (b.kind === 'form' && b.value && assets.forms.find((f) => f.name === b.value)?.status === 'Draft') add({ code: 'form_not_published', level: 'must_fix', key: `form_not_published:${b.value}`, stepId: n.id, line: name, title: t('The WhatsApp form {{name}} is not published', { name: b.value }), why: t('The button that opens the form would do nothing.') });
+    }
 
     // sheets, collections, staff and sub-flows that are gone
-    const gone = (kind: string, value: string) => add({ code: 'target_deleted', level: 'blocker', key: `target_deleted:${kind}:${value}`, stepId: n.id, line: name, title: t('{{name}} no longer exists', { name: value }), why: t('This step would fail for everyone who reaches it.'), fixLabel: t('Choose another') });
+    const gone = (kind: string, value: string) => add({ code: 'target_deleted', level: 'must_fix', key: `target_deleted:${kind}:${value}`, stepId: n.id, line: name, title: t('{{name}} no longer exists', { name: value }), why: t('This step would fail for everyone who reaches it.') });
     if (n.type === 'link_google_sheet' && c.sheet) {
       const sheet = assets.sheets.find((s) => s.name === c.sheet);
       if (!sheet) gone('sheet', c.sheet);
-      else if (sheet.noAccess) add({ code: 'sheet_no_access', level: 'blocker', key: `sheet_no_access:${c.sheet}`, stepId: n.id, line: name, title: t("Glific can't open the sheet {{name}}", { name: c.sheet }), why: t('Nothing would be read from or written to the sheet.'), fixLabel: t('Open the step') });
+      else if (sheet.noAccess) add({ code: 'sheet_no_access', level: 'must_fix', key: `sheet_no_access:${c.sheet}`, stepId: n.id, line: name, title: t("Glific can't open the sheet {{name}}", { name: c.sheet }), why: t('Nothing would be read from or written to the sheet.') });
     }
     if (['add_contact_groups', 'remove_contact_groups', 'split_by_groups'].includes(n.type)) for (const g of (c.collections || []) as string[]) if (!assets.collections.includes(g)) gone('collection', g);
     if (n.type === 'send_broadcast') for (const s of (c.contacts || []) as string[]) if (!assets.staff.includes(s)) gone('staff', s);
@@ -180,10 +172,10 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
     // replies that lead nowhere
     if (isRouter(n.type)) {
       const dead = n.exits.filter((e) => !e.to).map((e) => e.name);
-      if (dead.length) add({ code: 'reply_no_exit', level: 'advisory', key: 'reply_no_exit', stepId: n.id, line: t('{{step}}: {{names}}', { step: name, names: dead.map((x) => `“${x}”`).join(', ') }), title: '', why: t('People who reply this way would hear nothing more.'), fixLabel: t('Connect the reply') });
+      if (dead.length) add({ code: 'reply_no_exit', level: 'worth_a_look', key: 'reply_no_exit', stepId: n.id, line: t('{{step}}: {{names}}', { step: name, names: dead.map((x) => `“${x}”`).join(', ') }), title: '', why: t('People who reply this way would hear nothing more.') });
       for (const r of (c.rules || []) as Rule[]) {
         const v = (r.value || '').trim().toLowerCase();
-        if (r.op === 'has_any_word' && ['yes', 'no'].includes(v)) add({ code: 'reply_words_narrow', level: 'advisory', key: `reply_words_narrow:${n.id}`, stepId: n.id, line: name, title: t('{{step}} only accepts “{{v}}”', { step: name, v }), why: t('Replies such as “{{short}}” or “{{alt}}” would be treated as not understood.', { short: v[0], alt: v === 'yes' ? 'haan' : 'nahi' }), fixLabel: t('Suggest a fix') });
+        if (r.op === 'has_any_word' && ['yes', 'no'].includes(v)) add({ code: 'reply_words_narrow', level: 'worth_a_look', key: `reply_words_narrow:${n.id}`, stepId: n.id, line: name, title: t('{{step}} only accepts “{{v}}”', { step: name, v }), why: t('Replies such as “{{short}}” or “{{alt}}” would be treated as not understood.', { short: v[0], alt: v === 'yes' ? 'haan' : 'nahi' }) });
       }
     }
   }
@@ -206,7 +198,7 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
       seen.add(n.id);
       if (n.type === 'wait_for_response') continue; // a reply opens the 24-hour window again
       if (n.type === 'send_msg' || n.type === 'send_interactive_msg') {
-        if (!n.config.useTemplate) add({ code: 'outside_24h_no_template', level: 'blocker', key: `outside_24h_no_template:${n.id}`, stepId: n.id, title: t('{{step}} would be refused by WhatsApp', { step: stepLabel(n) }), why: t('It comes more than 24 hours after the person last wrote, and only an approved template can be sent then.'), fixLabel: t('Use a template') });
+        if (!n.config.useTemplate) add({ code: 'outside_24h_no_template', level: 'must_fix', key: `outside_24h_no_template:${n.id}`, stepId: n.id, title: t('{{step}} would be refused by WhatsApp', { step: stepLabel(n) }), why: t('It comes more than 24 hours after the person last wrote, and only an approved template can be sent then.') });
         continue;
       }
       stack.push(...n.exits.map((e) => e.to));
@@ -216,13 +208,15 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
   // keywords that already start another live flow
   for (const kw of keywordsOf(flow)) {
     const clash = env.otherKeywords.find((o) => o.keyword.toLowerCase() === kw.toLowerCase());
-    if (clash) add({ code: 'keyword_clash', level: 'blocker', key: `keyword_clash:${kw.toLowerCase()}`, target: 'settings', title: t("The word '{{kw}}' already starts {{flow}}", { kw, flow: clash.flow }), why: t('People who send this word would get the other flow, not this one.'), fixLabel: t('Change the keyword') });
+    if (clash) add({ code: 'keyword_clash', level: 'must_fix', key: `keyword_clash:${kw.toLowerCase()}`, target: 'settings', title: t("The word '{{kw}}' already starts {{flow}}", { kw, flow: clash.flow }), why: t('People who send this word would get the other flow, not this one.') });
   }
 
   // translations
   for (const lang of Object.keys(flow.i18n).filter((l) => Object.keys(flow.i18n[l] || {}).length)) {
-    const lacking = nodes.filter((n) => translatables(n).some((x) => !flow.i18n[lang][x.key]));
-    for (const n of lacking) add({ code: 'translation_missing', level: 'advisory', key: `translation_missing:${lang}`, stepId: n.id, line: stepLabel(n), title: '', why: t('People who chose {{language}} would get this part in the default language.', { language: lang }), fixLabel: t('Translate') });
+    // Buttons, headers and list rows of an interactive message are translated with the interactive message in Glific, not in the flow file, so they are not counted here.
+    const inFlow = (key: string) => !/\.(btn|header|footer|listTitle|sec|row|rowd)(\.|$)/.test(key);
+    const lacking = nodes.filter((n) => translatables(n).some((x) => inFlow(x.key) && !flow.i18n[lang][x.key]));
+    for (const n of lacking) add({ code: 'translation_missing', level: 'worth_a_look', key: `translation_missing:${lang}`, stepId: n.id, line: stepLabel(n), title: '', why: t('People who chose {{language}} would get this part in the default language.', { language: lang }) });
     const f = byKey.get(`translation_missing:${lang}`);
     if (f) f.title = f.stepIds.length === 1 ? t('{{language}} is missing for 1 message', { language: lang }) : t('{{language}} is missing for {{n}} messages', { language: lang, n: f.stepIds.length });
   }
@@ -239,7 +233,7 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
       const next = stack.pop();
       const n = flow.nodes.find((x) => x.id === next);
       if (!n || pauses(n) || seen.has(n.id)) continue;
-      if (n.id === start.id) { [...seen, start.id].forEach((id) => looped.add(id)); add({ code: 'loop_limit', level: 'advisory', key: `loop_limit:${start.id}`, stepId: start.id, title: t('{{step}} could repeat more than {{limit}} times', { step: stepLabel(start), limit }), why: t('The same messages could be sent again and again without the person doing anything.'), fixLabel: t('Open the step') }); break; }
+      if (n.id === start.id) { [...seen, start.id].forEach((id) => looped.add(id)); add({ code: 'loop_limit', level: 'worth_a_look', key: `loop_limit:${start.id}`, stepId: start.id, title: t('{{step}} could repeat more than {{limit}} times', { step: stepLabel(start), limit }), why: t('The same messages could be sent again and again without the person doing anything.') }); break; }
       seen.add(n.id);
       stack.push(...n.exits.map((e) => e.to));
     }
@@ -248,12 +242,12 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
   // steps nobody can reach
   const seen = reachable(flow);
   const loose = nodes.filter((n) => !seen.has(n.id));
-  for (const n of loose) add({ code: 'step_not_connected', level: 'advisory', key: 'step_not_connected', stepId: n.id, line: stepLabel(n), title: loose.length === 1 ? t('1 step is not connected to the flow') : t('{{n}} steps are not connected to the flow', { n: loose.length }), why: t('Nobody will reach it.'), fixLabel: t('Connect it') });
+  for (const n of loose) add({ code: 'step_not_connected', level: 'worth_a_look', key: 'step_not_connected', stepId: n.id, line: stepLabel(n), title: loose.length === 1 ? t('1 step is not connected to the flow') : t('{{n}} steps are not connected to the flow', { n: loose.length }), why: t('Nobody will reach it.') });
 
   return out.sort((a, b) => LEVEL[a.level] - LEVEL[b.level] || ORDER.indexOf(a.code) - ORDER.indexOf(b.code));
 }
 
-/** What a finding is about, as it stands now. "This is intended" and "Not needed" are remembered against this, and forgotten once it changes. */
+/** What a finding is about, as it stands now. "ignore this" is remembered against this, and forgotten once a step changes. */
 export const findingSig = (flow: Flow, f: Pick<Finding, 'stepIds'>) => JSON.stringify(f.stepIds.map((id) => { const n = flow.nodes.find((x) => x.id === id); return n ? [n.type, n.config, n.exits.map((e) => e.to)] : null; }));
 
 /* ---------------- paths ---------------- */
@@ -264,43 +258,20 @@ export function endings(source: Flow): string[] {
   return flow.nodes.filter((n) => seen.has(n.id)).flatMap((n) => n.exits.filter((e) => !e.to).map((e) => `${n.id}:${e.name}`));
 }
 
-/* ---------------- readiness ---------------- */
-export type ReadinessInput = {
-  flow: Flow;
-  env: CheckEnv;
-  /** How many edits the draft has had. */
-  rev: number;
-  tried: TryRecord[];
-  aiReview: Readiness['aiReview'];
-  suggestions: Finding[];
-  setAside: Record<string, { note: string; sig: string }>;
-  dismissed: Record<string, string>;
-};
-/** A record counts only for the draft it was made on. */
-export const isCurrent = (r: TryRecord, rev: number) => r.rev === rev && !r.waiting;
-
-/** The one readiness object: every check, test record and AI suggestion for this version of the flow. */
-export function readinessOf(i: ReadinessInput): Readiness {
-  const flow = settled(i.flow);
-  const checks = checkFlow(flow, i.env).map((f) => {
-    const aside = i.setAside[f.key];
-    return f.level === 'advisory' && aside && aside.sig === findingSig(flow, f) ? { ...f, setAside: { note: aside.note } } : f;
-  });
-  const suggestions = i.suggestions.filter((s) => s.stepIds.every((id) => flow.nodes.some((n) => n.id === id)) && i.dismissed[s.key] !== findingSig(flow, s));
-  const ends = new Set(endings(flow));
-  const reached = new Set(i.tried.filter((r) => isCurrent(r, i.rev)).flatMap((r) => r.pathKeys).filter((k) => ends.has(k)));
-  return { findings: [...checks, ...suggestions], tried: i.tried, aiReview: i.aiReview, pathsTotal: ends.size, pathsTried: reached.size };
+/* ---------------- checks, as Review shows them ---------------- */
+/** Run every check on the draft. `ignored` holds the "Worth a look" findings the user chose to ignore, with what each was about at the time. */
+export function check(fs: FlowState, env: CheckEnv, ignored: Record<string, string> = {}): Finding[] {
+  const flow = settled(fs.draft.definition);
+  return checkFlow(flow, env).map((f) => (f.level === 'worth_a_look' && ignored[f.key] === findingSig(flow, f) ? { ...f, ignored: true } : f));
 }
+export const mustFixOf = (findings: Finding[]) => findings.filter((f) => f.level === 'must_fix');
+export const worthALookOf = (findings: Finding[]) => findings.filter((f) => f.level === 'worth_a_look' && !f.ignored);
+export const ignoredOf = (findings: Finding[]) => findings.filter((f) => f.ignored);
 
-export const blockersOf = (r: Readiness) => r.findings.filter((f) => f.level === 'blocker');
-export const advisoriesOf = (r: Readiness) => r.findings.filter((f) => f.level === 'advisory' && !f.setAside);
-export const setAsideOf = (r: Readiness) => r.findings.filter((f) => f.setAside);
-export const suggestionsOf = (r: Readiness) => r.findings.filter((f) => f.level === 'suggestion');
-export const currentTries = (r: Readiness, rev: number) => r.tried.filter((x) => isCurrent(x, rev));
-
+export type FindingRow = { code: string; level: Level; findings: Finding[]; stepIds: string[] };
 /** Findings with the same code show as one row. */
-export function groupFindings(findings: Finding[]): { code: string; level: Finding['level']; findings: Finding[]; stepIds: string[] }[] {
-  const rows: { code: string; level: Finding['level']; findings: Finding[]; stepIds: string[] }[] = [];
+export function groupFindings(findings: Finding[]): FindingRow[] {
+  const rows: FindingRow[] = [];
   for (const f of findings) {
     const row = rows.find((r) => r.code === f.code);
     if (row) { row.findings.push(f); for (const id of f.stepIds) if (!row.stepIds.includes(id)) row.stepIds.push(id); }
@@ -309,59 +280,106 @@ export function groupFindings(findings: Finding[]): { code: string; level: Findi
   return rows;
 }
 
-/* ---------------- status pill and main button ---------------- */
-export type StageAction = 'add_step' | 'panel' | 'try' | 'go_live' | 'pending' | 'share' | 'update' | 'turn_on';
-export type Stage = { id: string; pill: string; tone: 'red' | 'green' | 'amber' | 'solid' | 'grey'; button: string; action: StageAction };
+/* ---------------- the one-line summary ---------------- */
+/** "Live v3 · Test v4 · Draft has 2 changes". Parts that do not exist are left out; a new flow reads "Draft · not live yet". */
+export function summaryOf(s: { live: number | null; test: number | null; changes: number; numbered: boolean }): string {
+  const parts: string[] = [];
+  if (s.live != null) parts.push(t('Live v{{n}}', { n: s.live }));
+  if (s.test != null) parts.push(t('Test v{{n}}', { n: s.test }));
+  if (!s.numbered) parts.push(t('Draft'));
+  else if (s.changes) parts.push(s.changes === 1 ? t('Draft has 1 change') : t('Draft has {{n}} changes', { n: s.changes }));
+  if (s.live == null) parts.push(t('not live yet'));
+  return parts.join(' · ');
+}
+export const summaryLine = (fs: FlowState) => summaryOf({ live: fs.liveVersion?.number ?? null, test: fs.testVersion?.number ?? null, changes: fs.draft.changesSinceBase, numbered: fs.draft.baseVersion != null });
 
-const fixLabel = (n: number) => (n === 1 ? t('Fix 1 thing') : t('Fix {{n}} things', { n }));
-
-/** The pill and the one main button, both derived from the flow's state. Nothing sets them by hand. */
-export function stageOf(fs: FlowState, rev: number): Stage {
-  const def = fs.draft?.definition ?? fs.liveVersion?.definition;
-  const r = fs.draft?.readiness ?? fs.liveVersion?.evidence;
-  const n = r ? blockersOf(r).length : 0;
-  const tried = r ? currentTries(r, rev).length > 0 : false;
-  if (fs.status === 'off') return { id: 'off', pill: t('Turned off'), tone: 'grey', button: t('Turn on'), action: 'turn_on' };
-  if (fs.status === 'waiting') return { id: 'waiting', pill: t('Waiting for WhatsApp'), tone: 'amber', button: t("See what's pending"), action: 'pending' };
-  if (fs.status === 'live') {
-    if (!fs.draft) return n ? { id: 'live_problem', pill: n === 1 ? t('Live · 1 problem') : t('Live · {{n}} problems', { n }), tone: 'red', button: fixLabel(n), action: 'panel' } : { id: 'live', pill: t('Live'), tone: 'solid', button: t('Share'), action: 'share' };
-    return n ? { id: 'live_draft_fix', pill: t('Live · changes not live yet · {{n}} to fix', { n }), tone: 'amber', button: fixLabel(n), action: 'panel' } : { id: 'live_draft', pill: t('Live · changes not live yet'), tone: 'amber', button: t('Review and update'), action: 'update' };
-  }
-  if (!def || !def.nodes.length) return { id: 'blank', pill: t('Not live yet'), tone: 'grey', button: t('Add your first step'), action: 'add_step' };
-  if (n) return { id: 'fix', pill: t('Not live yet · {{n}} to fix', { n }), tone: 'red', button: fixLabel(n), action: 'panel' };
-  if (!tried) return { id: 'try', pill: t('Not live yet · ready to try'), tone: 'green', button: t('Try it'), action: 'try' };
-  return { id: 'ready', pill: t('Not live yet · ready'), tone: 'green', button: t('Go live'), action: 'go_live' };
+/* ---------------- test keyword ---------------- */
+/** "test_" + the flow's first keyword; a flow with no keyword uses its name in lower case with spaces as underscores. One per flow. */
+export function testKeywordOf(flow: Pick<Flow, 'name' | 'keywords'>): string {
+  return `test_${(keywordsOf(flow)[0] || flow.name.trim().replace(/\s+/g, '_')).toLowerCase()}`;
 }
 
-export function panelTitle(fs: FlowState, rev: number): string {
-  const r = fs.draft?.readiness ?? fs.liveVersion?.evidence;
-  const n = r ? blockersOf(r).length : 0;
-  if (fs.status === 'live' && !fs.draft) return n ? (n === 1 ? t('Live · 1 problem') : t('Live · {{n}} problems', { n })) : t('Live and healthy');
-  if (fs.status === 'off' && !fs.draft) return t('Turned off');
-  if (n) return t('{{n}} to fix before going live', { n });
-  if (fs.status === 'waiting') return t('Waiting for WhatsApp');
-  if (fs.status !== 'not_live') return t('Ready to review and update');
-  return r && currentTries(r, rev).length ? t('Ready') : t('Ready to try');
+/* ---------------- publish as test version, publish as live version, go back ---------------- */
+export type By = { by: string; at: string; note?: string };
+/** Publishing was refused because "Must fix" items are open. Nothing else ever refuses it. */
+export class MustFixOpen extends Error {
+  count: number;
+  constructor(count: number) { super(`${count} must-fix item${count === 1 ? '' : 's'} open`); this.count = count; }
+}
+export const nextNumber = (fs: FlowState) => Math.max(0, ...fs.versions.map((v) => v.number)) + 1;
+const refuseIfMustFix = (def: Flow, env: CheckEnv) => { const n = mustFixOf(checkFlow(def, env)).length; if (n) throw new MustFixOpen(n); };
+
+/** The draft is exactly this numbered version: nothing was edited since. */
+const draftIs = (fs: FlowState, v: Version | null) => !!v && fs.draft.baseVersion === v.number && fs.draft.changesSinceBase === 0;
+
+/** Freeze the draft as the flow's test version. It replaces the one there is, which stays in the history. */
+export function publishAsTest(fs: FlowState, env: CheckEnv, by: By): FlowState {
+  const definition = clone(settled(fs.draft.definition));
+  refuseIfMustFix(definition, env);
+  const v: Version = { number: nextNumber(fs), definition, createdBy: by.by, createdAt: by.at, madeLiveAt: null, liveUntil: null, note: by.note || '', wasTestVersion: true };
+  return { ...fs, testVersion: v, versions: [v, ...fs.versions], testLinkEnabled: true, testKeyword: testKeywordOf(definition), draft: { ...fs.draft, changesSinceBase: 0, baseVersion: v.number } };
+}
+/** Nothing has changed since the test version, so publishing another would only repeat it. */
+export const sameAsTest = (fs: FlowState) => draftIs(fs, fs.testVersion);
+
+export type LivePlan = {
+  /** test: the test version is promoted as it is. draft: the checked draft gets the next number. none: the draft is already what is live. */
+  from: 'test' | 'draft' | 'none';
+  number: number;
+  /** A test version that stops being one because a newer draft goes live over it. */
+  replacesTest: number | null;
+};
+/** What "Publish as live version" would publish. `source: 'test'` asks for the test version whatever the draft holds (the Version history row). */
+export function livePlan(fs: FlowState, source?: 'test'): LivePlan {
+  const tv = fs.testVersion;
+  if (tv && (source === 'test' || draftIs(fs, tv))) return { from: 'test', number: tv.number, replacesTest: null };
+  if (draftIs(fs, fs.liveVersion)) return { from: 'none', number: fs.liveVersion!.number, replacesTest: null };
+  return { from: 'draft', number: nextNumber(fs), replacesTest: tv?.number ?? null };
 }
 
-/* ---------------- stage actions ---------------- */
-// Each returns the changed parts of FlowState. Check and try are readinessOf() and the TryRecord list above.
-
-/** First launch, or an update: the draft becomes the next version and the live one. */
-export function goLive(fs: FlowState, by: { author: string; at: string; note: string }): Pick<FlowState, 'status' | 'liveVersion' | 'versions' | 'draft'> {
-  if (!fs.draft) throw new Error('There is no draft to make live.');
-  const version: Version = { number: (fs.versions[0]?.number ?? 0) + 1, ...by, definition: clone(settled(fs.draft.definition)), evidence: clone(fs.draft.readiness) };
-  return { status: 'live', liveVersion: version, versions: [version, ...fs.versions], draft: null };
+/** Make a version the one end users are on: the test version if the draft has not moved on from it, otherwise the checked draft. A person calls this; nothing promotes by itself. */
+export function publishAsLive(fs: FlowState, env: CheckEnv, by: By, opts: { settings?: FlowSettings; source?: 'test' } = {}): FlowState {
+  const plan = livePlan(fs, opts.source);
+  if (plan.from === 'none') throw new Error('The draft is the same as the live version.');
+  const definition = plan.from === 'test' ? fs.testVersion!.definition : clone(settled(fs.draft.definition));
+  refuseIfMustFix(definition, env);
+  const retire = (v: Version): Version => (v.number === fs.liveVersion?.number ? { ...v, liveUntil: by.at } : v);
+  const live: Version = plan.from === 'test'
+    ? { ...fs.testVersion!, madeLiveAt: by.at, liveUntil: null, note: by.note || fs.testVersion!.note }
+    : { number: plan.number, definition, createdBy: by.by, createdAt: by.at, madeLiveAt: by.at, liveUntil: null, note: by.note || '', wasTestVersion: false };
+  const versions = plan.from === 'test' ? fs.versions.map((v) => (v.number === live.number ? live : retire(v))) : [live, ...fs.versions.map(retire)];
+  // TODO(engineering): moving people mid-flow to the new version, and stopping the flow for those on a removed step.
+  return {
+    ...fs, liveVersion: live, versions, testVersion: null, testLinkEnabled: false, testKeyword: null, settings: opts.settings ?? fs.settings,
+    draft: plan.from === 'draft' ? { ...fs.draft, changesSinceBase: 0, baseVersion: live.number } : fs.draft,
+  };
 }
 
-/** Go back to an earlier version, as the live flow or as a draft to work on. The version it replaces stays in the history, so this can itself be undone. */
-export function goBack(fs: FlowState, number: number, as: 'live' | 'draft', by: { author: string; at: string }): Partial<FlowState> {
+/** Make an earlier version the live one again. The version it replaces stays in the history, so this can itself be undone. The draft is left alone. */
+export function goBack(fs: FlowState, number: number, by: By): FlowState {
   const old = fs.versions.find((v) => v.number === number);
   if (!old) throw new Error(`There is no version ${number}.`);
-  if (as === 'draft') return { draft: { definition: clone(old.definition), savedAt: by.at, readiness: clone(old.evidence) } };
-  // TODO(engineering): confirm that making an older version live fits the current revision model. Here it becomes a new version with the old content.
-  const version: Version = { number: (fs.versions[0]?.number ?? 0) + 1, ...by, note: t('Went back to version {{n}}', { n: number }), definition: clone(old.definition), evidence: clone(old.evidence) };
-  return { status: 'live', liveVersion: version, versions: [version, ...fs.versions], draft: null };
+  if (old.number === fs.liveVersion?.number) return fs;
+  // TODO(engineering): confirm that an older version can be made live again under its own number in the current revision model.
+  const live: Version = { ...old, madeLiveAt: by.at, liveUntil: null };
+  const wasTest = fs.testVersion?.number === number;
+  return {
+    ...fs, liveVersion: live, versions: fs.versions.map((v) => (v.number === number ? live : v.number === fs.liveVersion?.number ? { ...v, liveUntil: by.at } : v)),
+    ...(wasTest ? { testVersion: null, testLinkEnabled: false, testKeyword: null } : {}),
+  };
+}
+
+/** Start the draft again from a numbered version. Nothing that is live or in testing changes. */
+export function openAsDraft(fs: FlowState, number: number, at: string): FlowState {
+  const old = fs.versions.find((v) => v.number === number);
+  if (!old) throw new Error(`There is no version ${number}.`);
+  return { ...fs, draft: { definition: clone(old.definition), savedAt: at, changesSinceBase: 0, baseVersion: number } };
+}
+
+/** Of the people in the flow now, how many are at a step the new version no longer has. The flow stops for them. */
+export function strandedBy(next: Flow, peopleAt: Record<string, number>): number {
+  const ids = new Set(next.nodes.map((n) => n.id));
+  return Object.entries(peopleAt).reduce((sum, [stepId, n]) => (ids.has(stepId) ? sum : sum + n), 0);
 }
 
 /* ---------------- what changed ---------------- */
@@ -371,7 +389,7 @@ const WORDING = ['text', 'header', 'footer', 'buttons', 'listTitle', 'sections',
 const without = (c: Record<string, any>, keys: string[]) => Object.fromEntries(Object.entries(c).filter(([k]) => !keys.includes(k)));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The differences between the live version and the draft, in plain words. Moving a step on the canvas is not a change. */
+/** The differences between a numbered version and the draft. Only counted ("Draft has 2 changes") and marked on the canvas; never listed. Moving a step on the canvas is not a change. */
 export function diffFlows(liveDef: Flow, draftDef: Flow): Change[] {
   const live = settled(liveDef);
   const draft = settled(draftDef);
@@ -396,27 +414,9 @@ export function diffFlows(liveDef: Flow, draftDef: Flow): Change[] {
   return out;
 }
 export const changedStepIds = (changes: Change[]) => new Set(changes.filter((c) => c.stepId && c.kind !== 'removed').map((c) => c.stepId!));
-/** Only wording changed: no step added, removed, rewired or set up differently. */
-export const wordingOnly = (changes: Change[]) => changes.length > 0 && changes.every((c) => c.kind === 'reworded' || c.kind === 'translations');
-export const removedKeywords = (liveDef: Flow, draftDef: Flow) => keywordsOf(liveDef).filter((k) => !keywordsOf(draftDef).some((d) => d.toLowerCase() === k.toLowerCase()));
 
-/** One line for the "What is this update for?" box. */
-export function changeSummary(changes: Change[]): string {
-  const n = (kind: Change['kind']) => changes.filter((c) => c.kind === kind).length;
-  const other = new Set(changes.filter((c) => c.kind === 'changed' || c.kind === 'rerouted').map((c) => c.stepId));
-  const parts = [
-    n('added') && (n('added') === 1 ? t('1 step added') : t('{{n}} steps added', { n: n('added') })),
-    n('removed') && (n('removed') === 1 ? t('1 step removed') : t('{{n}} steps removed', { n: n('removed') })),
-    n('reworded') && (n('reworded') === 1 ? t('1 message reworded') : t('{{n}} messages reworded', { n: n('reworded') })),
-    other.size && (other.size === 1 ? t('1 step changed') : t('{{n}} steps changed', { n: other.size })),
-    n('keywords') && t('keywords changed'),
-    n('translations') && t('translations changed'),
-  ].filter(Boolean) as string[];
-  const s = parts.join(', ');
-  return s ? s[0].toUpperCase() + s.slice(1) : '';
-}
-
-/* ---------------- scenarios ---------------- */
+/* ---------------- scenarios (used by the AI test) ---------------- */
+export interface Scenario { id: string; name: string; result: 'pass' | 'fail' | 'not_run'; failedStepId?: string; reason?: string; /** The reply path taken at each question, in order. */ replies: string[] }
 /** Something a person could send to take this path out of a step. */
 export function replyFor(n: FlowNode, path: string): string {
   const r = ((n.config.rules || []) as Rule[]).find((x) => x.category === path);

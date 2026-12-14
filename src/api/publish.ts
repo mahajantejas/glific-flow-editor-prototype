@@ -1,11 +1,10 @@
-// Everything the journey to live asks the outside world for: other flows and their keywords, test sends, testers,
-// scenario runs and the AI review. Today each function answers from src/fixtures or from the flow in memory, after a
-// short pause. docs/integration-notes.md says what each one stands in for.
-import { t } from 'i18next';
-import { makeNode, type AiOp, type Flow, type FlowNode } from '../common/FlowModel';
-import { endings, replyPaths, runScenario, scenarioName, settled, type Finding, type Scenario } from '../common/Publish';
-import { isRouter } from '../common/StepRegistry';
-import { otherFlows, REVIEW_SCRIPT, sinceStats, testers, type FlowRow } from '../fixtures/publish';
+// Everything the publish journey asks the outside world for: other flows and their keywords, where a test link points,
+// publishing a test version or a live version, who is in the flow now, and the AI test. This is the one module that
+// mocks backend behaviour for the journey: each function answers from src/fixtures or from the flow in memory, after a
+// short pause, and each is marked TODO(engineering). docs/integration-notes.md says what each one stands in for.
+import type { Flow, FlowNode } from '../common/FlowModel';
+import { replyPaths, runScenario, scenarioName, settled, type Scenario } from '../common/Publish';
+import { AI_TEST_SCRIPT, ORG, otherFlows, type FlowRow } from '../fixtures/publish';
 import type { Assets, SampleContact } from './types';
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -13,117 +12,78 @@ const id = () => Math.random().toString(16).slice(2, 8);
 export type { FlowRow };
 
 /** The other flows in the account, for the flows list. */
+// TODO(engineering): the flows list needs each flow's live version, test version and count of draft changes.
 export const getFlowRows = async (): Promise<FlowRow[]> => otherFlows();
 /** Every keyword that already starts a live flow. Checked as a keyword is typed. */
-export const getLiveKeywords = async (): Promise<{ keyword: string; flow: string }[]> => otherFlows().filter((f) => f.status === 'live').flatMap((f) => f.keywords.map((keyword) => ({ keyword, flow: f.name })));
-/** Staff who can be invited to try a draft. */
-export const getTesters = async () => testers();
+// TODO(engineering): keyword lookup across the organisation's live flows.
+export const getLiveKeywords = async (): Promise<{ keyword: string; flow: string }[]> => otherFlows().filter((f) => f.live != null).flatMap((f) => f.keywords.map((keyword) => ({ keyword, flow: f.name })));
 
-/* ---------- trying a draft ---------- */
-/** A one-time code that starts a draft on WhatsApp for one person. It is not a keyword and attaches nothing to the flow. */
-// TODO(engineering): whether a draft can run for specific numbers on WhatsApp while another version is live.
-export async function createTryCode(_flowUuid: string | undefined): Promise<{ code: string; link: string; expiresInHours: number }> {
-  const code = `try ${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-  return { code, link: `https://wa.me/919876543210?text=${encodeURIComponent(code)}`, expiresInHours: 24 };
+/* ---------- links ---------- */
+/** Where the test link points. WhatsApp: opens WhatsApp with the test keyword typed in. Web: the web channel running the test version. */
+// TODO(engineering): the organisation's WhatsApp number and the address of its web channel.
+export const testLinkFor = (channel: 'whatsapp' | 'web', testKeyword: string): string =>
+  channel === 'web' ? `${ORG.webChat}?start=${encodeURIComponent(testKeyword)}` : `https://wa.me/${ORG.whatsappNumber}?text=${encodeURIComponent(testKeyword)}`;
+/** The link end users get for a live flow. */
+export const shareLinkFor = (channel: 'whatsapp' | 'web', keyword: string): string =>
+  channel === 'web' ? `${ORG.webChat}?start=${encodeURIComponent(keyword)}` : `https://wa.me/${ORG.whatsappNumber}?text=${encodeURIComponent(keyword)}`;
+
+/* ---------- publishing ---------- */
+/** Freeze version `number` as the flow's test version and attach the test keyword to it. */
+// TODO(engineering): running a test version on a test keyword while another version is live.
+export async function publishTestVersion(_flowUuid: string | undefined, _number: number, _testKeyword: string): Promise<{ ok: boolean }> {
+  await pause(350);
+  return { ok: true };
 }
-/** Send the draft to the user's own WhatsApp number. */
-// TODO(engineering): whether test runs can be flagged out of results, exports and profile updates.
-export async function sendDraftToMyWhatsApp(_flowUuid: string | undefined): Promise<{ sent: boolean }> {
-  await pause(500);
-  return { sent: true };
+/** Turn the test link on or off. Off, the test keyword does not respond; on again, the same link works. */
+// TODO(engineering): a test keyword that can be switched off without being removed.
+export async function setTestLink(_flowUuid: string | undefined, _on: boolean): Promise<{ ok: boolean }> {
+  return { ok: true };
 }
-/** Invite staff to try the draft. Answers once the invitations are out. */
-export async function inviteTesters(_flowUuid: string | undefined, _invite: { people: string[]; language: string; contactId: string; days: number; note: string }): Promise<{ link: string }> {
-  await pause(500);
-  return { link: `https://glific.example/try/${id()}` };
+/** Make version `number` the one end users are on. */
+// TODO(engineering): moving people mid-flow to the new version, and stopping the flow for those on a removed step.
+export async function publishLiveVersion(_flowUuid: string | undefined, _number: number): Promise<{ ok: boolean }> {
+  await pause(450);
+  return { ok: true };
 }
-/** What an invited tester did, once they have tried. Here: after a few seconds, the first tester walks two paths and leaves one note. */
-export async function waitForTester(flow: Flow, assets: Assets): Promise<{ pathKeys: string[]; note: { stepId: string; text: string } | null }> {
-  await pause(6000);
-  const paths = replyPaths(flow, assets, 6).slice(0, 2);
-  const pathKeys = paths.map((p) => runScenario(flow, assets, p).sim.endKey).filter((k): k is string => !!k);
-  const step = settled(flow).nodes.find((n) => n.type === 'send_interactive_msg') || settled(flow).nodes[0];
-  return { pathKeys, note: step ? { stepId: step.id, text: 'The buttons are clear, but I was not sure what happens if I type my answer instead of tapping.' } : null };
+/** How many people are in the live flow now, and which steps some of them are at. Here: 42 people, 3 of them at one step. */
+// TODO(engineering): the count of contacts in a flow, by the step each one is at.
+export async function getPeopleInFlow(live: Flow): Promise<{ total: number; at: Record<string, number> }> {
+  const step = live.nodes.find((n) => n.id === 'en03') || live.nodes[2];
+  return { total: 42, at: step ? { [step.id]: 3 } : {} };
 }
 
-/* ---------- scenarios ---------- */
-/** Four conversations worth checking, proposed from the flow. Here: paths found by walking it, most of them ones that work. */
-export async function proposeScenarios(flow: Flow, assets: Assets): Promise<Scenario[]> {
-  await pause(500);
+/* ---------- AI test ---------- */
+/** Step 1 of the AI test: test scenarios in plain words, drafted from the flow. Here: paths found by walking it, one of them a path that fails if there is one. */
+// TODO(engineering): Glific AI drafts the scenarios.
+export async function draftTestScenarios(flow: Flow, assets: Assets): Promise<Scenario[]> {
+  await pause(900);
   const paths = replyPaths(flow, assets).map((p) => ({ ...p, ok: runScenario(flow, assets, p).result === 'pass' }));
-  const pick = [...paths.filter((p) => p.ok).slice(0, paths.some((p) => !p.ok) ? 3 : 4), ...paths.filter((p) => !p.ok).slice(0, 1)];
+  const bad = paths.filter((p) => !p.ok).slice(0, 1);
+  const pick = [...paths.filter((p) => p.ok).slice(0, 4 - bad.length), ...bad];
   return pick.map((p) => ({ id: id(), name: scenarioName(p.said), replies: p.replies, result: 'not_run' as const }));
 }
-/** Run saved scenarios against the draft. */
-export async function runScenarios(flow: Flow, assets: Assets, scenarios: Scenario[], as?: SampleContact): Promise<Scenario[]> {
-  await pause(700);
-  return scenarios.map((s) => { const r = runScenario(flow, assets, s, as); return { ...s, result: r.result, failedStepId: r.failedStepId }; });
+/** Step 2: run the scenarios against the draft, in simulation. Nothing reaches real contacts. */
+// TODO(engineering): Glific AI runs the scenarios against the draft.
+export async function runTestScenarios(flow: Flow, assets: Assets, scenarios: Scenario[], as?: SampleContact): Promise<Scenario[]> {
+  await pause(1100);
+  return scenarios.map((s) => { const r = runScenario(flow, assets, s, as); return { ...s, result: r.result, failedStepId: r.failedStepId, reason: r.reason }; });
 }
-/** The endings a set of scenarios reaches, to count them as paths tried. */
-export const scenarioEndings = (flow: Flow, assets: Assets, scenarios: Scenario[]) => { const ends = new Set(endings(flow)); return [...new Set(scenarios.map((s) => runScenario(flow, assets, s).sim.endKey).filter((k): k is string => !!k && ends.has(k)))]; };
-
-/* ---------- AI ---------- */
-export const AI_PASSES: { id: string; label: string }[] = [
-  { id: 'job', label: t('Does it do the job') },
-  { id: 'clear', label: t('Clear for the reader') },
-  { id: 'languages', label: t('Languages') },
-  { id: 'whatsapp', label: t('WhatsApp rules and cost') },
-  { id: 'safe', label: t('Safe and respectful') },
-  { id: 'maintain', label: t('Easy to maintain') },
-];
-
-/** One pass of the AI review. Suggestions never block, and each is a proposal to apply or dismiss. */
-export async function reviewPass(source: Flow, pass: string, _purpose: string): Promise<Finding[]> {
-  await pause(650 + Math.random() * 500);
+export type AiSuggestion = { title: string; why: string; stepId: string };
+/** Step 3: what the AI suggests after the run. It reports; the user edits. Here: a fixed list. */
+// TODO(engineering): Glific AI writes the summary and the suggestions.
+export async function suggestAfterTest(source: Flow): Promise<AiSuggestion[]> {
+  await pause(700);
   const flow = settled(source);
   const messages = flow.nodes.filter((n) => (n.type === 'send_msg' || n.type === 'send_interactive_msg') && !n.config.useTemplate && n.config.text);
   const waits = flow.nodes.filter((n) => n.type === 'wait_for_response');
-  const templates = flow.nodes.filter((n) => n.config.useTemplate);
   const at = (list: FlowNode[], i: number) => list[i < 0 ? list.length + i : Math.min(i, list.length - 1)];
-  const label = AI_PASSES.find((p) => p.id === pass)?.label || pass;
-  return (REVIEW_SCRIPT[pass] || []).flatMap((s, i): Finding[] => {
-    const n = at(s.step.kind === 'message' ? messages : s.step.kind === 'wait' ? waits : templates, s.step.index);
-    if (!n) return [];
-    const text = s.rewrite && n.config.text ? s.rewrite(n.config.text) : undefined;
-    return [{ code: `ai_${pass}`, level: 'suggestion', key: `ai_${pass}:${i}`, stepIds: [n.id], title: s.title, why: s.why, fixLabel: t('Apply'), pass: label, ...(text && text !== n.config.text ? { patch: { text } } : {}) }];
-  });
+  return AI_TEST_SCRIPT.flatMap((s) => { const n = at(s.step.kind === 'message' ? messages : waits, s.step.index); return n ? [{ title: s.title, why: s.why, stepId: n.id }] : []; });
 }
 
-/** A proposed repair for every reply that leads nowhere: an unexpected reply gets a "please choose" message that returns to the question, a named reply gets a closing message. */
-export async function proposeReplyFixes(source: Flow): Promise<{ ops: AiOp[]; label: string; count: number }> {
-  await pause(700);
-  const flow = settled(source);
-  const ops: AiOp[] = [];
-  for (const n of flow.nodes.filter((x) => isRouter(x.type))) {
-    const dead = n.exits.filter((e) => !e.to).map((e) => e.name);
-    if (!dead.length) continue;
-    let col = 1;
-    if (dead.includes('Other')) {
-      const again = makeNode('send_msg', n.x + 340 * col++, n.y, { text: 'Sorry, I did not understand that. Please choose one of the options.' });
-      again.exits[0].to = n.id;
-      ops.push({ op: 'add', node: again }, { op: 'connect', from: n.id, exit: 'Other', to: again.id });
-    }
-    const named = dead.filter((d) => d !== 'Other');
-    if (named.length) {
-      const close = makeNode('send_msg', n.x + 340 * col, n.y, { text: 'Thank you. We have noted your answer and will be in touch soon.' });
-      ops.push({ op: 'add', node: close }, ...named.map((exit): AiOp => ({ op: 'connect', from: n.id, exit, to: close.id })));
-    }
-  }
-  return { ops, label: 'AI: gave every reply somewhere to go', count: ops.filter((o) => o.op === 'add').length };
-}
-
-/* ---------- depends on ---------- */
-/** Call a webhook once to see whether it answers. */
-export async function testWebhook(url: string): Promise<{ ok: boolean; ms: number }> {
-  await pause(700);
-  return { ok: /^https?:\/\//.test(url), ms: 380 };
-}
-
-/* ---------- after going live ---------- */
+/* ---------- after publishing as live ---------- */
 /** How many people a send to a collection reaches, and roughly what it costs. */
+// TODO(engineering): collection size and the price of the first message.
 export async function estimateSend(collection: string): Promise<{ people: number; rupees: number }> {
   const people = 120 + (collection.length * 37) % 400;
   return { people, rupees: Math.round(people * 0.35) };
 }
-/** Started, completed and errors since the last update, with the same figures for the version before. */
-export const getSinceUpdating = async () => sinceStats();

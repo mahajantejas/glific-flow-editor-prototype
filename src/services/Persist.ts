@@ -4,9 +4,9 @@
 // reload, a second tab or a dropped connection never loses work; this file sidesteps all three.
 import { useStore } from '../store/FlowStore';
 
-// v2: templates gained categories changes, languages with every part translated, and WhatsApp forms; older saves lack them.
-const KEY = 'glific-flow-editor:journey:v2';
-const PICK = ['flow', 'past', 'future', 'pub', 'assets', 'proto', 'notifications'] as const;
+// v3: the journey became draft, test version and live; older saves hold the earlier journey's state.
+const KEY = 'glific-flow-editor:journey:v3';
+const PICK = ['flow', 'past', 'future', 'pub', 'assets', 'notifications'] as const;
 
 /** What was saved by an earlier visit, or null. */
 export function restore(): boolean {
@@ -36,7 +36,7 @@ export function startPersisting(delay = 400) {
       const s = useStore.getState();
       for (const keep of [60, 20, 5, 0]) {
         try {
-          localStorage.setItem(KEY, JSON.stringify({ flow: s.flow, past: keep ? s.past.slice(-keep) : [], future: s.future.slice(0, keep), pub: s.pub, assets: s.assets, proto: s.proto, notifications: s.notifications }));
+          localStorage.setItem(KEY, JSON.stringify({ flow: s.flow, past: keep ? s.past.slice(-keep) : [], future: s.future.slice(0, keep), pub: s.pub, assets: s.assets, notifications: s.notifications }));
           return;
         } catch { /* too big for local storage: try again with less history */ }
       }

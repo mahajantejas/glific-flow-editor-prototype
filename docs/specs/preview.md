@@ -1,7 +1,7 @@
 # Preview
 
-**Purpose.** Try a draft as a contact before it goes live. Opened from the Try sheet ("Here in the editor",
-"On my WhatsApp", "Try on the web" and scenario replays); see [publish-journey.md](publish-journey.md).
+**Purpose.** Try a draft as a contact before it goes live. Opened by "Preview draft" in the action bar, which always runs the
+draft, and by the test link, which runs the frozen test version; see [publish-journey.md](publish-journey.md).
 
 **Code.** `src/components/simulator/Simulator.tsx`; the run logic is `stepSim` in `src/common/FlowEngine.ts`.
 

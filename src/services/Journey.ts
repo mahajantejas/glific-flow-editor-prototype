@@ -1,108 +1,160 @@
-// What the journey-to-live screens do when a button is pressed: open the right sheet, show a finding on the canvas,
-// record a try, switch flows. Screens call these; the rules themselves live in src/common/Publish.ts.
+// What the publish journey's screens do when a button is pressed: open Review at the right block, show a finding on the
+// canvas, publish a test version or a live version, go back, switch flows. Screens call these; the rules themselves are
+// the plain functions in src/common/Publish.ts, and everything a backend would do is in src/api/publish.ts.
 import { t } from 'i18next';
-import { getAssets, getFlowRows, proposeReplyFixes, type FlowRow } from '../api';
-import type { SampleFlowId, TplCategory, TplPart } from '../api/types';
+import { draftTestScenarios, getAssets, getFlowRows, getPeopleInFlow, publishLiveVersion, publishTestVersion, runTestScenarios, setTestLink, suggestAfterTest, type FlowRow } from '../api';
+import type { ChatCard, SampleFlowId, TplCategory, TplPart } from '../api/types';
 import type { Flow, Revision } from '../common/FlowModel';
-import { changedStepIds, diffFlows, type Finding, type Stage } from '../common/Publish';
+import { changedStepIds, check, diffFlows, findingSig, goBack, livePlan, mustFixOf, openAsDraft, publishAsLive, publishAsTest, settled, testKeywordOf, type Finding, type FlowSettings } from '../common/Publish';
 import { logged } from '../common/Templates';
-import { autoTranslate, proposeFix } from '../containers/Flow/FlowAssistant/FlowAssistant';
-import { canEdit, freshJourney, readinessFrom, stageFrom, useStore, type Journey } from '../store/FlowStore';
-import { loadFlow, makeLive } from './FlowSync';
+import { checkEnvFrom, draftOf, flowStateFrom, freshJourney, ME, useStore, type Journey } from '../store/FlowStore';
+import { loadFlow } from './FlowSync';
 
-/* ---------- one readiness for everyone ---------- */
-let last: { key: unknown[]; value: ReturnType<typeof readinessFrom> } | null = null;
-/** The readiness of the flow on screen. Worked out once per change, however many surfaces ask. */
-export function currentReadiness(s = useStore.getState()) {
-  const key = [s.flow, s.pub, s.assets, s.liveKeywords, s.editing];
-  if (!last || key.some((k, i) => k !== last!.key[i])) last = { key, value: readinessFrom(s) };
-  return last.value;
+type S = ReturnType<typeof useStore.getState>;
+
+/* ---------- one set of findings for everyone ---------- */
+let last: { key: unknown[]; value: Finding[]; at: number } | null = null;
+function checked(s: S) {
+  const key = [draftOf(s), s.pub.ignored, s.assets, s.liveKeywords, s.editing];
+  if (!last || key.some((k, i) => k !== last!.key[i])) last = { key, value: check(flowStateFrom(s), checkEnvFrom(s), s.pub.ignored), at: Date.now() };
+  return last;
 }
-export const currentStage = (s = useStore.getState()) => stageFrom(s, currentReadiness(s));
+/** What the checks find in the draft. Worked out once per change, however many surfaces ask; nothing has to be pressed. */
+export const currentFindings = (s: S = useStore.getState()) => checked(s).value;
+/** When the checks last ran. */
+export const checkedAt = (s: S = useStore.getState()) => checked(s).at;
 
 const NONE = new Set<string>();
-let lastDiff: { live: Flow; draft: Flow; ids: Set<string> } | null = null;
-/** Steps of the draft that differ from the live version. */
-export function changedSteps(s = useStore.getState()): Set<string> {
-  const live = s.pub.liveVersion?.definition;
-  if (!live || !s.pub.hasDraft || s.pub.viewing === 'live') return NONE;
-  if (!lastDiff || lastDiff.live !== live || lastDiff.draft !== s.flow) lastDiff = { live, draft: s.flow, ids: changedStepIds(diffFlows(live, s.flow)) };
+let lastDiff: { base: Flow; draft: Flow; ids: Set<string> } | null = null;
+/** Steps of the draft that differ from the numbered version it started from. */
+export function changedSteps(s: S = useStore.getState()): Set<string> {
+  const base = s.pub.versions.find((v) => v.number === s.pub.base)?.definition;
+  if (!base || s.pub.viewing != null) return NONE;
+  if (!lastDiff || lastDiff.base !== base || lastDiff.draft !== s.flow) lastDiff = { base, draft: s.flow, ids: changedStepIds(diffFlows(base, s.flow)) };
   return lastDiff.ids;
 }
 
-/* ---------- the main button ---------- */
-export function runStage(stage: Stage) {
+/* ---------- the action bar ---------- */
+/** Review: open the panel at the top. Publish: open the same panel at its publish block. */
+export function openReview(block: 'top' | 'ai' | 'publish' | 'test' = 'top') {
   const st = useStore.getState();
-  switch (stage.action) {
-    case 'add_step': return void st.addNode('send_msg', 200, 80);
-    case 'panel': return st.set({ side: 'readiness' });
-    case 'pending': st.set({ side: 'readiness' }); return void setTimeout(() => document.querySelector('[data-testid=depends-on]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
-    case 'try': return st.set({ sheet: 'try', sheetArg: null });
-    case 'go_live': return st.set({ sheet: 'go_live', sheetArg: null });
-    case 'update': return st.set({ sheet: 'update', sheetArg: null });
-    case 'share': return st.set({ sheet: 'share', sheetArg: null });
-    case 'turn_on': return st.set({ sheet: 'turn_off', sheetArg: { on: true } });
-  }
+  st.set({ side: 'review', reviewFocus: { block, tick: st.reviewFocus.tick + 1 } });
+}
+/** Preview draft always runs the draft, errors included. */
+export function previewDraft() {
+  const st = useStore.getState();
+  if (st.pub.viewing != null) st.view(null);
+  useStore.getState().set({ tryRun: { kind: 'draft' } });
+}
+/** Open the test link: the simulated phone or web chat runs the frozen test version. */
+export function openTestLink() {
+  const st = useStore.getState();
+  if (st.pub.testVersion) st.set({ tryRun: { kind: 'test' } });
 }
 
-/* ---------- readiness rows ---------- */
-/** "Show me": centre the canvas on the step, outline it, and open its editor. The panel stays open. */
+/* ---------- check rows ---------- */
+/** A row was clicked: centre the canvas on the step, outline it, and open its editor. The panel stays open. */
 export function showFinding(f: Finding, stepId = f.stepIds[0]) {
   const st = useStore.getState();
-  if (st.pub.viewing === 'live' && st.pub.hasDraft) st.view('draft');
-  if (f.target === 'settings' || !stepId) return st.set({ sheet: 'settings' });
+  if (st.pub.viewing != null) st.view(null);
+  if (f.target === 'settings' || !stepId) return useStore.getState().set({ sheet: 'settings' });
   const now = useStore.getState();
-  now.set({ highlight: { stepIds: f.stepIds, level: f.level }, side: 'readiness', ...(canEdit(now) ? { editing: { id: stepId } } : {}) });
+  now.set({ highlight: { stepIds: f.stepIds, level: f.level }, side: 'review', editing: { id: stepId } });
   now.select(stepId, true);
 }
-
-/** The row's main action. Most fixes are made by hand in the step; a few have a shortcut. */
-export function fixFinding(f: Finding) {
-  const st = useStore.getState();
-  if (f.code === 'reply_words_narrow') return void proposeFix('synonyms', f.stepIds[0]);
-  if (f.code === 'translation_missing') return st.set({ sheet: 'translate' });
-  showFinding(f);
+/** "Show me" on the nudge above the publish buttons: the first thing that must be fixed. */
+export function showFirstMustFix() {
+  const first = mustFixOf(currentFindings())[0];
+  if (!first) return;
+  document.querySelector('[data-testid=must-fix]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  showFinding(first);
 }
-
-/** "Fix all with AI": put the proposal on the canvas as ghost steps. Nothing changes until it is applied. */
-export async function fixAllWithAi(f: Finding) {
+/** "ignore this": move "Worth a look" findings to the ignored list. Each comes back if its step changes. */
+export function ignoreFindings(findings: Finding[]) {
   const st = useStore.getState();
-  if (f.code !== 'reply_no_exit') return;
-  const fix = await proposeReplyFixes(st.flow);
-  if (!fix.ops.length) return;
-  useStore.getState().applyAi(fix.ops, fix.label);
-  const first = fix.ops.find((o) => o.op === 'add');
-  if (first && first.op === 'add') useStore.getState().select(first.node.id, true);
-}
-
-/** "This is intended": move an advisory to Set aside. It comes back if the step changes. */
-export function setAside(f: Finding, note: string, sig: string) {
-  const st = useStore.getState();
-  st.setPub({ setAside: { ...st.pub.setAside, [f.key]: { note, sig } } });
+  const flow = settled(draftOf(st));
+  st.setPub({ ignored: { ...st.pub.ignored, ...Object.fromEntries(findings.map((f) => [f.key, findingSig(flow, f)])) } });
 }
 export function bringBack(f: Finding) {
   const st = useStore.getState();
-  const { [f.key]: _gone, ...rest } = st.pub.setAside;
-  st.setPub({ setAside: rest });
+  const { [f.key]: _gone, ...rest } = st.pub.ignored;
+  st.setPub({ ignored: rest });
 }
-export { autoTranslate };
 
-/* ---------- going live ---------- */
-/** Go live now, and show what to do next. */
-export async function goLiveNow(note: string) {
-  await makeLive(note);
+/* ---------- AI test ---------- */
+/** "Let AI test this flow": the run happens in the Glific AI panel. Review only keeps a one-line record of it. The AI reports; it changes nothing. */
+export async function runAiTest() {
   const st = useStore.getState();
-  st.set({ sheet: 'share', sheetArg: { justLive: true } });
+  if (st.pub.viewing != null) st.view(null);
+  const { flow, assets, sampleContacts } = useStore.getState();
+  st.set({ side: 'assistant' });
+  st.say({ from: 'user', text: t('Test this flow') });
+  const id = st.say({ from: 'ai', text: t('Reading the flow and drafting test scenarios.'), card: { kind: 'ai_test', stage: 1, scenarios: [], suggestions: [] } });
+  const update = (text: string, card: Extract<ChatCard, { kind: 'ai_test' }>) => useStore.setState((s) => ({ chat: s.chat.map((m) => (m.id === id ? { ...m, text, card } : m)) }));
+  const drafted = await draftTestScenarios(flow, assets);
+  update(t('Running the scenarios against your draft, in simulation. Nothing reaches real contacts.'), { kind: 'ai_test', stage: 2, scenarios: drafted, suggestions: [] });
+  const scenarios = await runTestScenarios(flow, assets, drafted, sampleContacts[0]);
+  update(t('Writing up the results.'), { kind: 'ai_test', stage: 3, scenarios, suggestions: [] });
+  const suggestions = await suggestAfterTest(flow);
+  const passed = scenarios.filter((s) => s.result === 'pass').length;
+  const summary = passed === scenarios.length
+    ? t('All {{n}} scenarios ran to the end. I have {{s}} suggestions. Select one to see the step, then change it in the editor, or ask me for help here.', { n: scenarios.length, s: suggestions.length })
+    : t('{{p}} of {{n}} scenarios ran to the end; {{f}} stopped early. I have {{s}} suggestions. Select one to see the step, then change it in the editor, or ask me for help here.', { p: passed, n: scenarios.length, f: scenarios.length - passed, s: suggestions.length });
+  update(summary, { kind: 'ai_test', stage: 4, scenarios, suggestions });
+  useStore.getState().setPub({ aiTest: { ranAt: Date.now(), scenarios: scenarios.length, suggestions: suggestions.length } });
 }
 
-/** Wait for WhatsApp to approve a template, then go live by itself. */
-// TODO(engineering): whether template status arrives as an event that can drive "waiting" and the live dependency checks.
-export function goLiveWhenApproved() {
+/* ---------- publishing ---------- */
+const by = (note = '') => ({ by: ME, at: new Date().toISOString(), note });
+
+/** Publish as test version: freeze the draft under the next number. It replaces the test version there is. */
+export async function publishTest(note: string) {
+  if (useStore.getState().pub.viewing != null) useStore.getState().view(null);
+  const s = useStore.getState();
+  const next = publishAsTest(flowStateFrom(s), checkEnvFrom(s), by(note));
+  await publishTestVersion(next.draft.definition.uuid, next.testVersion!.number, next.testKeyword!);
+  useStore.getState().adopt(next);
+  return next.testVersion!;
+}
+/** The test link switch. Off, the link and the test keyword do nothing; on again, the same link works. */
+export function switchTestLink(on: boolean) {
   const st = useStore.getState();
-  st.setPub({ status: 'waiting' });
-  st.set({ sheet: null, editing: null });
+  void setTestLink(st.flow.uuid, on);
+  st.setPub({ testLinkEnabled: on });
+}
+/** Publish as live version. A person presses this; nothing calls it by itself. */
+export async function publishLive(opts: { settings?: FlowSettings; source?: 'test'; note?: string } = {}) {
+  if (useStore.getState().pub.viewing != null) useStore.getState().view(null);
+  const s = useStore.getState();
+  const next = publishAsLive(flowStateFrom(s), checkEnvFrom(s), by(opts.note), opts);
+  await publishLiveVersion(next.draft.definition.uuid, next.liveVersion!.number);
+  const people = await getPeopleInFlow(next.liveVersion!.definition);
+  const st = useStore.getState();
+  if (opts.settings) st.commit('Edited flow settings', (f) => { f.settings.ignoreKeywords = opts.settings!.onOtherKeyword === 'ignore'; f.settings.background = opts.settings!.runInBackground; });
+  // the commit above only mirrors the two answers into the flow file; it is not a change to the flow
+  useStore.getState().adopt({ ...next, draft: { ...next.draft, definition: useStore.getState().flow } });
+  useStore.getState().setPub({ activeContacts: people.total, peopleAt: people.at });
+  return next.liveVersion!;
+}
+/** What "Publish as live version" would publish right now. */
+export const currentLivePlan = (source?: 'test') => livePlan(flowStateFrom(useStore.getState()), source);
+
+/** "Go back to this version": an earlier version becomes the live one again. */
+export async function goBackTo(number: number) {
+  const s = useStore.getState();
+  const next = goBack(flowStateFrom(s), number, by());
+  await publishLiveVersion(next.draft.definition.uuid, number);
+  useStore.getState().adopt(next);
+  useStore.getState().notify(t('Version {{n}} is live again. The version it replaced is still in Version history.', { n: number }));
+}
+/** "Open as draft": the draft starts again from a numbered version. */
+export function openVersionAsDraft(number: number) {
+  const s = useStore.getState();
+  s.adopt(openAsDraft(flowStateFrom(s), number, new Date().toISOString()));
+  useStore.getState().notify(t('Version {{n}} is open as the draft. Nothing that is live has changed.', { n: number }));
 }
 
+/* ---------- templates ---------- */
 /**
  * What happens when WhatsApp decides on a template, or on one of its languages. Called by the prototype's
  * "play WhatsApp's decision" buttons; the backend would call it on an event.
@@ -136,12 +188,6 @@ export function templateDecided(name: string, approved: boolean, opts: { reason?
   });
   st.notify(moved ? t('WhatsApp approved the template {{name}}, but as {{to}} instead of {{from}}.', { name, to: moved, from: before.category })
     : approved ? t('WhatsApp approved the template {{name}}.', { name }) : t('WhatsApp rejected the template {{name}}. Open it to see why and fix it.', { name }));
-  const now = useStore.getState();
-  const uses = now.flow.nodes.some((n) => n.config.template === name);
-  if (now.pub.status === 'waiting' && uses) {
-    if (approved) void makeLive(t('Went live when WhatsApp approved {{name}}', { name })).then(() => useStore.getState().notify(t('{{flow}} went live automatically.', { flow: now.flow.name })));
-    else { now.setPub({ status: 'not_live' }); now.notify(t('{{flow}} did not go live: the template must be replaced first.', { flow: now.flow.name })); }
-  } else if (now.pub.status === 'live' && !now.pub.hasDraft && uses && !approved) now.notify(t('A problem appeared on the live flow {{flow}}. Open the readiness panel to see it.', { flow: now.flow.name }));
 }
 
 /** WhatsApp moved an approved template to another category. It keeps sending; only the price and limits change. */
@@ -162,12 +208,14 @@ export function templateRecategorised(name: string, to: TplCategory) {
 type Shelved = { flow: Flow; pub: Journey; past: Flow[]; future: Flow[]; revisions: Revision[] };
 /** Flows opened earlier in this visit, so coming back to one finds it as it was left. */
 const shelf = new Map<string, Shelved>();
-const SAMPLE_KEY: Record<string, string> = { registration: 'Registration', 'large-survey': 'Feedback survey (large)' };
+const SAMPLE_KEY: Record<string, string> = { registration: 'Registration', 'large-survey': 'Feedback survey (large)', 'web-clinic': 'Clinic finder (web)' };
 
 function open(next: Shelved) {
   const s = useStore.getState();
-  shelf.set(s.flow.name, { flow: s.flow, pub: s.pub, past: s.past, future: s.future, revisions: s.revisions });
-  useStore.setState({ ...next, selectedId: null, editing: null, highlight: null, sheet: null, tryRun: null, chat: [], lang: 'base', page: 'editor', side: 'readiness' });
+  if (s.pub.viewing != null) s.view(null);
+  const now = useStore.getState();
+  shelf.set(now.flow.name, { flow: now.flow, pub: now.pub, past: now.past, future: now.future, revisions: now.revisions });
+  useStore.setState({ ...next, selectedId: null, editing: null, highlight: null, sheet: null, tryRun: null, chat: [], lang: 'base', page: 'editor', side: 'review' });
 }
 /** Open one of the sample flows, as it was left if it was opened before. */
 export async function openSample(id: SampleFlowId) {
@@ -183,38 +231,58 @@ export function openShelved(name: string) {
 
 /** The flows list: the flow that is open, flows opened earlier, and the rest of the account. */
 export async function flowRows(): Promise<FlowRow[]> {
-  return (await getFlowRows()).filter((r) => r.name !== useStore.getState().flow.name);
+  return (await getFlowRows()).filter((r) => r.name !== draftOf(useStore.getState()).name);
 }
 export const shelved = (name: string) => shelf.get(name);
 export const shelvedNames = () => [...shelf.keys()];
-/** Bring one of the pending templates the flow uses to a decision, or make a live flow's template fail. Prototype only. */
+/** A template the flow uses, by status. For the prototype's "play WhatsApp's decision" buttons. */
 export const templateInUse = (status?: string) => { const s = useStore.getState(); const names = s.flow.nodes.map((n) => n.config.template).filter(Boolean); return s.assets.templates.find((x) => names.includes(x.name) && (!status || x.status === status))?.name; };
+/** Every test keyword in the account: this flow's, while it has a test version, and those of the other flows. */
+export async function testKeywords(): Promise<{ keyword: string; flow: string; on: boolean }[]> {
+  const s = useStore.getState();
+  const own = s.pub.testVersion ? [{ keyword: testKeywordOf(s.pub.testVersion.definition), flow: draftOf(s).name, on: s.pub.testLinkEnabled }] : [];
+  return [...own, ...(await flowRows()).filter((r) => r.test != null).map((r) => ({ keyword: testKeywordOf({ name: r.name, keywords: r.keywords.join(',') }), flow: r.name, on: true }))];
+}
 
 /* ---------- prototype only ---------- */
-export type JumpState = 'fix' | 'try' | 'ready' | 'waiting' | 'live' | 'live_draft_fix' | 'live_draft' | 'off';
+export type JumpState = 'must_fix' | 'checks_passed' | 'test' | 'live' | 'live_draft' | 'live_test';
 export const JUMP_STATES: [JumpState, string][] = [
-  ['fix', t('Not live yet · 3 to fix')], ['try', t('Not live yet · ready to try')], ['ready', t('Not live yet · ready')], ['waiting', t('Waiting for WhatsApp')],
-  ['live', t('Live')], ['live_draft_fix', t('Live · changes not live yet · 1 to fix')], ['live_draft', t('Live · changes not live yet')], ['off', t('Turned off')],
+  ['must_fix', t('Draft with “Must fix” items')], ['checks_passed', t('Draft, checks passed')], ['test', t('Test version published')],
+  ['live', t('Live')], ['live_draft', t('Live, with a changed draft')], ['live_test', t('Live, with a newer test version')],
 ];
 
-/** Put the Enrolment sample into one of the eight states of the pill, so each can be reviewed without walking there. */
+/** Put the Enrolment sample into one of the states of the journey, so each can be reviewed without walking there. */
 export async function jumpTo(state: JumpState) {
   shelf.clear();
-  const variant: SampleFlowId = state === 'fix' ? 'enrolment' : state === 'waiting' ? 'enrolment-pending' : 'enrolment-ready';
-  const [flow, assets] = await Promise.all([loadFlow(variant), getAssets()]);
-  useStore.setState({ flow, assets, pub: freshJourney(), past: [], future: [], revisions: [], selectedId: null, editing: null, highlight: null, sheet: null, tryRun: null, chat: [], lang: 'base', page: 'editor', side: 'readiness', toasts: [], notifications: [] });
+  const [flow, assets] = await Promise.all([loadFlow(state === 'must_fix' ? 'enrolment' : 'enrolment-ready'), getAssets()]);
+  useStore.setState({ flow, assets, pub: freshJourney(), past: [], future: [], revisions: [], selectedId: null, editing: null, highlight: null, sheet: null, tryRun: null, chat: [], lang: 'base', page: 'editor', side: 'review', toasts: [], notifications: [] });
+  if (state === 'must_fix' || state === 'checks_passed') return;
   const st = () => useStore.getState();
-  if (state === 'fix' || state === 'try') return;
-  st().addTry({ kind: 'editor', pathKeys: ['en13:Next', 'en03:Next'] });
-  if (state === 'ready') return;
-  st().setPub({ settings: { onOtherKeyword: 'switch', runInBackground: false } });
-  if (state === 'waiting') return st().setPub({ status: 'waiting' });
-  st().setPub({ starts: { word: true, send: true, flow: true } });
-  st().goLive(t('First launch'));
-  st().setPub({ activeContacts: 42 });
-  if (state === 'off') return st().setPub({ status: 'off' });
-  if (state === 'live') return;
-  st().makeChanges();
-  if (state === 'live_draft') st().commit('Saved Send Message', (f) => { f.nodes.find((n) => n.id === 'en11')!.config.text = 'Thank you, @contact.name. You are in! Your first tip arrives in two days.'; });
-  else st().commit('Saved Send Message', (f) => { f.nodes.find((n) => n.id === 'en04')!.config.text = 'Which village do you live in? Our records show your block as @contact.fields.block.'; });
+  const env = () => checkEnvFrom(st());
+  /** A moment some days ago, at a time of day. */
+  const on = (daysAgo: number, h: number, m: number) => { const d = new Date(Date.now() - daysAgo * 86400000); d.setHours(h, m, 0, 0); return d.toISOString(); };
+  const reword = (id: string, text: string) => st().commit('Saved Send Message', (f) => { f.nodes.find((n) => n.id === id)!.config.text = text; });
+  if (state === 'test') return st().adopt(publishAsTest(flowStateFrom(st()), env(), { by: ME, at: new Date(Date.now() - 20 * 60000).toISOString(), note: 'First version for the team to try' }));
+  // a short history: version 1 went live, version 2 was only ever a test version, version 3 is live now
+  st().adopt(publishAsLive(flowStateFrom(st()), env(), { by: 'Lata', at: on(12, 16, 10), note: 'First launch' }, { settings: { onOtherKeyword: 'switch', runInBackground: false } }));
+  reword('en03', 'No problem. Send ENROL whenever you would like to join.');
+  st().adopt(publishAsTest(flowStateFrom(st()), env(), { by: 'Arman', at: on(6, 10, 5), note: 'Friendlier goodbye' }));
+  reword('en01', 'Namaste @contact.name! Would you like weekly nutrition tips from Protsahan?');
+  st().adopt(publishAsLive(flowStateFrom(st()), env(), { by: 'Lata', at: on(2, 11, 20), note: 'Shorter welcome' }));
+  const people = await getPeopleInFlow(st().flow);
+  st().setPub({ activeContacts: people.total, peopleAt: people.at });
+  if (state === 'live_draft') st().removeNode('en03'); // 3 people are at this step
+  if (state === 'live_test') {
+    reword('en11', 'Thank you, @contact.name. You are in! Your first tip arrives in two days.');
+    st().adopt(publishAsTest(flowStateFrom(st()), env(), { by: ME, at: new Date(Date.now() - 45 * 60000).toISOString(), note: 'Warmer thank-you message' }));
+  }
+  useStore.setState({ past: [], future: [], revisions: [] });
 }
+
+/* ---------- the canvas outline follows the findings ---------- */
+// Once a step is fixed (and its editor closed), its "Must fix" outline goes: an outline with no finding behind it would be a false alarm.
+useStore.subscribe((s, before) => {
+  if (!s.highlight || s.editing || (s.flow === before.flow && s.editing === before.editing && s.assets === before.assets)) return;
+  const { stepIds, level } = s.highlight;
+  if (!currentFindings(s).some((f) => f.level === level && !f.ignored && f.stepIds.some((id) => stepIds.includes(id)))) useStore.setState({ highlight: null });
+});

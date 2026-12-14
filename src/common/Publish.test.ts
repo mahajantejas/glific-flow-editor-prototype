@@ -3,43 +3,50 @@ import { describe, expect, it } from 'vitest';
 import type { Assets } from '../api/types';
 import { seedAssets } from '../fixtures/assets';
 import { enrolmentFlow } from '../fixtures/enrolment';
+import { webClinicFlow } from '../fixtures/webClinic';
 import { fromGlific, toGlific } from '../services/GlificFlowJson';
-import { clone, makeNode } from './FlowModel';
-import { advisoriesOf, blockersOf, changeSummary, checkFlow, diffFlows, endings, findingSig, goBack, goLive, groupFindings, readinessOf, replyPaths, runScenario, settled, stageOf, wordingOnly, type FlowState, type Readiness, type ReadinessInput, type TryRecord } from './Publish';
+import { clone, makeNode, type Flow } from './FlowModel';
+import { check, checkFlow, diffFlows, endings, findingSig, goBack, groupFindings, ignoredOf, keywordsOf, livePlan, MustFixOpen, mustFixOf, openAsDraft, publishAsLive, publishAsTest, replyPaths, runScenario, sameAsTest, settled, strandedBy, summaryLine, testKeywordOf, worthALookOf, type FlowState } from './Publish';
 
 const assets: Assets = seedAssets();
-const otherKeywords = [{ keyword: 'tips', flow: 'Weekly nutrition tip' }];
-const env = { assets, otherKeywords };
-const input = (flow = enrolmentFlow('seed'), more: Partial<ReadinessInput> = {}): ReadinessInput => ({ flow, env, rev: 0, tried: [], aiReview: null, suggestions: [], setAside: {}, dismissed: {}, ...more });
-const tried = (rev = 0): TryRecord => ({ id: 't1', kind: 'editor', who: 'Me', at: '', paths: 1, rev, pathKeys: ['en13:Next'] });
-const state = (r: Readiness, flow = enrolmentFlow('seed'), more: Partial<FlowState> = {}): FlowState => ({ status: 'not_live', liveVersion: null, draft: { definition: flow, savedAt: '', readiness: r }, versions: [], settings: null, keywords: [], purpose: '', scenarios: [], activeContacts: 0, usedBy: { keywords: 0, scheduledSends: 0, parentFlows: 0 }, ...more });
+const env = { assets, otherKeywords: [{ keyword: 'tips', flow: 'Weekly nutrition tip' }] };
+const state = (flow: Flow = enrolmentFlow('ready'), more: Partial<FlowState> = {}): FlowState => ({
+  name: flow.name, keywords: keywordsOf(flow), channel: flow.channel === 'Web' ? 'web' : 'whatsapp', draft: { definition: flow, savedAt: '', changesSinceBase: 0, baseVersion: null },
+  testVersion: null, liveVersion: null, versions: [], testLinkEnabled: false, testKeyword: null, settings: null, activeContacts: 0, ...more,
+});
+/** Edit the draft the way the store does: a new definition, and the change count worked out against the version it started from. */
+const edit = (fs: FlowState, fn: (f: Flow) => void): FlowState => {
+  const definition = clone(fs.draft.definition);
+  fn(definition);
+  const base = fs.versions.find((v) => v.number === fs.draft.baseVersion)?.definition;
+  return { ...fs, draft: { ...fs.draft, definition, changesSinceBase: base ? diffFlows(base, definition).length : 0 } };
+};
+const reword = (id: string, text: string) => (f: Flow) => { f.nodes.find((n) => n.id === id)!.config.text = text; };
+const by = (at: string, who = 'Lata') => ({ by: who, at, note: '' });
 
 describe('checks on the seeded flow', () => {
-  const r = readinessOf(input());
-  it('finds exactly the three blockers', () => {
-    expect(blockersOf(r).map((f) => f.code).sort()).toEqual(['keyword_clash', 'saved_info_missing', 'template_rejected']);
+  const findings = check(state(enrolmentFlow('seed')), env);
+  it('finds exactly the two things that must be fixed', () => {
+    expect(mustFixOf(findings).map((f) => f.code).sort()).toEqual(['saved_info_missing', 'template_rejected']);
   });
-  it('finds the two advisories, grouped', () => {
-    const rows = groupFindings(advisoriesOf(r));
+  it('finds the two things worth a look, grouped', () => {
+    const rows = groupFindings(worthALookOf(findings));
     expect(rows.map((x) => x.code).sort()).toEqual(['reply_no_exit', 'translation_missing']);
-    const noExit = advisoriesOf(r).find((f) => f.code === 'reply_no_exit')!;
+    const noExit = findings.find((f) => f.code === 'reply_no_exit')!;
     expect(noExit.title).toBe('4 replies have nowhere to go');
     expect(noExit.stepIds).toHaveLength(3);
-    expect(advisoriesOf(r).find((f) => f.code === 'translation_missing')!.title).toBe('Marathi is missing for 2 messages');
+    expect(findings.find((f) => f.code === 'translation_missing')!.title).toBe('Marathi is missing for 2 messages');
   });
   it('puts delivery problems above content problems', () => {
-    expect(blockersOf(r)[0].code).toBe('template_rejected');
+    expect(mustFixOf(findings)[0].code).toBe('template_rejected');
   });
   it('survives a save and reload as Glific flow JSON', () => {
-    const back = fromGlific({ flows: [{ definition: toGlific(enrolmentFlow('seed'), assets), keywords: ['enrol', 'tips'] }] } as any, 0, assets).flow;
-    expect(blockersOf(readinessOf(input(back)))).toHaveLength(3);
+    const back = fromGlific({ flows: [{ definition: toGlific(enrolmentFlow('seed'), assets), keywords: ['enrol', 'dakhila'] }] } as any, 0, assets).flow;
+    expect(mustFixOf(checkFlow(back, env))).toHaveLength(2);
     expect(back.nodes.map((n) => n.id)).toEqual(enrolmentFlow('seed').nodes.map((n) => n.id));
   });
-  it('has no blockers once the three are fixed', () => {
-    expect(blockersOf(readinessOf(input(enrolmentFlow('ready'))))).toEqual([]);
-    const pending = readinessOf(input(enrolmentFlow('pending')));
-    expect(blockersOf(pending)).toEqual([]);
-    expect(advisoriesOf(pending).some((f) => f.code === 'template_pending')).toBe(true);
+  it('has nothing to fix once the two are fixed', () => {
+    expect(mustFixOf(checkFlow(enrolmentFlow('ready'), env))).toEqual([]);
   });
   it('says nothing about a step that is being filled in for the first time', () => {
     const flow = enrolmentFlow('ready');
@@ -48,10 +55,23 @@ describe('checks on the seeded flow', () => {
     expect(checkFlow(flow, env).some((f) => f.code === 'required_field_empty')).toBe(true);
     expect(checkFlow(flow, { ...env, newStepId: n.id }).some((f) => f.stepIds.includes(n.id))).toBe(false);
   });
-  it('blocks a plain message after a wait longer than a day', () => {
+  it('must fix: a plain message after a wait longer than a day', () => {
     const flow = enrolmentFlow('ready');
     Object.assign(flow.nodes.find((n) => n.id === 'en13')!.config, { useTemplate: false, text: 'Here is your tip.' });
     expect(checkFlow(flow, env).find((f) => f.code === 'outside_24h_no_template')?.stepIds).toEqual(['en13']);
+  });
+  it('must fix: a keyword that already starts another live flow', () => {
+    const flow = enrolmentFlow('ready');
+    flow.keywords = 'enrol, Tips';
+    expect(mustFixOf(checkFlow(flow, env)).map((f) => f.code)).toEqual(['keyword_clash']);
+  });
+  it('must fix: a template button that opens a WhatsApp form still in draft', () => {
+    const a = clone(assets);
+    a.templates.find((x) => x.name === 'weekly_reminder')!.buttons = [{ kind: 'form', text: 'Fill in', value: 'intake' }];
+    a.forms = [{ name: 'intake', status: 'Draft', about: '' }];
+    expect(mustFixOf(checkFlow(enrolmentFlow('ready'), { ...env, assets: a })).map((f) => f.code)).toEqual(['form_not_published']);
+    a.forms[0].status = 'Published';
+    expect(mustFixOf(checkFlow(enrolmentFlow('ready'), { ...env, assets: a }))).toEqual([]);
   });
 });
 
@@ -72,46 +92,156 @@ describe('proposals', () => {
   });
 });
 
-describe('the pill and the main button', () => {
-  it('asks for fixes first, and advisories never add to the count', () => {
-    const s = stageOf(state(readinessOf(input())), 0);
-    expect([s.pill, s.button, s.action]).toEqual(['Not live yet · 3 to fix', 'Fix 3 things', 'panel']);
+describe('ignore this', () => {
+  it('hides a "Worth a look" finding until its step changes', () => {
+    const fs = state();
+    const noExit = check(fs, env).find((f) => f.code === 'reply_no_exit')!;
+    const ignored = { [noExit.key]: findingSig(fs.draft.definition, noExit) };
+    expect(ignoredOf(check(fs, env, ignored)).map((f) => f.code)).toEqual(['reply_no_exit']);
+    expect(worthALookOf(check(fs, env, ignored)).some((f) => f.code === 'reply_no_exit')).toBe(false);
+    const changed = edit(fs, (f) => { f.nodes.find((n) => n.id === 'en07')!.config.resultName = 'age_of_baby'; });
+    expect(ignoredOf(check(changed, env, ignored))).toEqual([]);
+    expect(worthALookOf(check(changed, env, ignored)).some((f) => f.code === 'reply_no_exit')).toBe(true);
   });
-  it('goes from Try it to Go live once the draft was tried, and back after an edit', () => {
-    const flow = enrolmentFlow('ready');
-    expect(stageOf(state(readinessOf(input(flow)), flow), 0).button).toBe('Try it');
-    const r = readinessOf(input(flow, { tried: [tried(0)] }));
-    expect(stageOf(state(r, flow), 0).button).toBe('Go live');
-    expect(stageOf(state(readinessOf(input(flow, { tried: [tried(0)], rev: 1 })), flow), 1).button).toBe('Try it');
-  });
-  it('covers waiting, live, live with a draft, and off', () => {
-    const flow = enrolmentFlow('ready');
-    const r = readinessOf(input(flow));
-    const live = { number: 1, author: 'Me', at: '', note: '', definition: flow, evidence: r };
-    expect(stageOf(state(r, flow, { status: 'waiting' }), 0).button).toBe("See what's pending");
-    expect(stageOf(state(r, flow, { status: 'live', liveVersion: live, draft: null }), 0)).toMatchObject({ pill: 'Live', button: 'Share' });
-    expect(stageOf(state(r, flow, { status: 'live', liveVersion: live }), 0)).toMatchObject({ pill: 'Live · changes not live yet', button: 'Review and update' });
-    expect(stageOf(state(readinessOf(input()), enrolmentFlow('seed'), { status: 'live', liveVersion: live }), 0)).toMatchObject({ pill: 'Live · changes not live yet · 3 to fix', button: 'Fix 3 things' });
-    expect(stageOf(state(r, flow, { status: 'off', liveVersion: live, draft: null }), 0)).toMatchObject({ pill: 'Turned off', button: 'Turn on' });
-  });
-  it('offers nothing to launch on a blank flow', () => {
-    const blank = { ...enrolmentFlow('ready'), nodes: [], startId: null };
-    expect(stageOf(state(readinessOf(input(blank)), blank), 0).action).toBe('add_step');
+  it('never applies to "Must fix"', () => {
+    const fs = state(enrolmentFlow('seed'));
+    const all = Object.fromEntries(check(fs, env).map((f) => [f.key, findingSig(fs.draft.definition, f)]));
+    expect(mustFixOf(check(fs, env, all))).toHaveLength(2);
   });
 });
 
-describe('set aside', () => {
-  it('moves an advisory out of the way until its step changes', () => {
-    const flow = enrolmentFlow('ready');
-    const f = advisoriesOf(readinessOf(input(flow))).find((x) => x.code === 'reply_no_exit')!;
-    const setAside = { [f.key]: { note: 'Expecting mothers get a call', sig: findingSig(flow, f) } };
-    expect(advisoriesOf(readinessOf(input(flow, { setAside }))).some((x) => x.code === 'reply_no_exit')).toBe(false);
-    flow.nodes.find((n) => n.id === 'en02')!.config.resultName = 'agreed';
-    expect(advisoriesOf(readinessOf(input(flow, { setAside }))).some((x) => x.code === 'reply_no_exit')).toBe(true);
+describe('the one-line summary', () => {
+  it('leaves out the parts that do not exist', () => {
+    let fs = state();
+    expect(summaryLine(fs)).toBe('Draft · not live yet');
+    fs = publishAsTest(fs, env, by('t1'));
+    expect(summaryLine(fs)).toBe('Test v1 · not live yet');
+    fs = publishAsLive(fs, env, by('t2'));
+    expect(summaryLine(fs)).toBe('Live v1');
+    fs = edit(fs, reword('en03', 'Goodbye.'));
+    expect(summaryLine(fs)).toBe('Live v1 · Draft has 1 change');
+    fs = publishAsTest(fs, env, by('t3'));
+    fs = edit(edit(fs, reword('en03', 'Bye for now.')), reword('en11', 'Thanks!'));
+    expect(summaryLine(fs)).toBe('Live v1 · Test v2 · Draft has 2 changes');
   });
 });
 
-describe('paths and scenarios', () => {
+describe('test keyword', () => {
+  it('is test_ plus the first keyword', () => {
+    expect(testKeywordOf(enrolmentFlow('ready'))).toBe('test_enrol');
+    expect(publishAsTest(state(), env, by('t')).testKeyword).toBe('test_enrol');
+  });
+  it('uses the flow name when there is no keyword', () => {
+    expect(testKeywordOf({ name: 'Clinic finder (web)', keywords: '' })).toBe('test_clinic_finder_(web)');
+    expect(testKeywordOf({ name: 'Weekly Tips', keywords: ' ' })).toBe('test_weekly_tips');
+  });
+  it('exists only while there is a test version', () => {
+    const tested = publishAsTest(state(webClinicFlow()), env, by('t'));
+    expect(tested.testKeyword).toBe('test_clinic');
+    expect(tested.testLinkEnabled).toBe(true);
+    expect(publishAsLive(tested, env, by('t2')).testKeyword).toBeNull();
+  });
+});
+
+describe('publish as test version', () => {
+  it('is refused while anything must be fixed, and only then', () => {
+    expect(() => publishAsTest(state(enrolmentFlow('seed')), env, by('t'))).toThrow(MustFixOpen);
+    expect(() => publishAsLive(state(enrolmentFlow('seed')), env, by('t'))).toThrow(MustFixOpen);
+    // "Worth a look" items are open on the ready flow, and nothing has run an AI test
+    expect(worthALookOf(check(state(), env)).length).toBeGreaterThan(0);
+    expect(publishAsTest(state(), env, by('t')).testVersion?.number).toBe(1);
+  });
+  it('freezes the draft: later edits do not reach the test version', () => {
+    const tested = publishAsTest(state(), env, by('t'));
+    const edited = edit(tested, reword('en03', 'Changed later.'));
+    expect(edited.testVersion!.definition.nodes.find((n) => n.id === 'en03')!.config.text).not.toBe('Changed later.');
+    expect(sameAsTest(tested)).toBe(true);
+    expect(sameAsTest(edited)).toBe(false);
+  });
+  it('a second one replaces the first, which stays in the history as never live', () => {
+    let fs = publishAsTest(state(), env, by('t1'));
+    fs = publishAsTest(edit(fs, reword('en03', 'Second try.')), env, by('t2'));
+    expect(fs.testVersion!.number).toBe(2);
+    expect(fs.versions.map((v) => v.number)).toEqual([2, 1]);
+    expect(fs.versions[1]).toMatchObject({ wasTestVersion: true, madeLiveAt: null });
+  });
+});
+
+describe('publish as live version', () => {
+  it('works from a checked draft with no test version', () => {
+    const fs = publishAsLive(state(), env, by('t1'), { settings: { onOtherKeyword: 'ignore', runInBackground: false } });
+    expect(fs.liveVersion).toMatchObject({ number: 1, madeLiveAt: 't1', wasTestVersion: false });
+    expect(fs.settings).toEqual({ onOtherKeyword: 'ignore', runInBackground: false });
+    expect(livePlan(fs).from).toBe('none');
+  });
+  it('promotes the test version when the draft has not moved on from it', () => {
+    const tested = publishAsTest(state(), env, by('t1'));
+    expect(livePlan(tested)).toEqual({ from: 'test', number: 1, replacesTest: null });
+    const fs = publishAsLive(tested, env, by('t2'));
+    expect(fs.liveVersion).toMatchObject({ number: 1, createdAt: 't1', madeLiveAt: 't2', wasTestVersion: true });
+    expect(fs.testVersion).toBeNull();
+    expect(fs.versions).toHaveLength(1);
+  });
+  it('publishes the changed draft under the next number, and the test version it passes over was never live', () => {
+    const edited = edit(publishAsTest(state(), env, by('t1')), reword('en03', 'Changed since the test version.'));
+    expect(livePlan(edited)).toEqual({ from: 'draft', number: 2, replacesTest: 1 });
+    const fs = publishAsLive(edited, env, by('t2'));
+    expect(fs.liveVersion!.number).toBe(2);
+    expect(fs.testVersion).toBeNull();
+    expect(fs.versions.find((v) => v.number === 1)).toMatchObject({ wasTestVersion: true, madeLiveAt: null });
+    // from the Version history row, the test version itself can still be chosen
+    expect(publishAsLive(edited, env, by('t2'), { source: 'test' }).liveVersion!.number).toBe(1);
+  });
+  it('leaves the live version alone while the draft is edited', () => {
+    const live = publishAsLive(state(), env, by('t1'));
+    const edited = edit(live, reword('en03', 'Only in the draft.'));
+    expect(edited.liveVersion).toBe(live.liveVersion);
+    expect(edited.liveVersion!.definition.nodes.find((n) => n.id === 'en03')!.config.text).not.toBe('Only in the draft.');
+    const again = publishAsLive(edited, env, by('t2'));
+    expect(again.liveVersion!.number).toBe(2);
+    expect(again.versions.find((v) => v.number === 1)).toMatchObject({ madeLiveAt: 't1', liveUntil: 't2' });
+  });
+  it('counts the people at a step the new version no longer has', () => {
+    const flow = enrolmentFlow('ready');
+    expect(strandedBy(flow, { en03: 3 })).toBe(0);
+    flow.nodes = flow.nodes.filter((n) => n.id !== 'en03');
+    expect(strandedBy(flow, { en03: 3, en05: 4 })).toBe(3);
+  });
+});
+
+describe('version history', () => {
+  let fs = publishAsLive(state(), env, by('t1'));
+  fs = publishAsLive(edit(fs, reword('en03', 'Version two.')), env, by('t2'));
+  it('going back makes the earlier version live and keeps the one it replaced', () => {
+    const back = goBack(fs, 1, by('t3', 'Me'));
+    expect(back.liveVersion).toMatchObject({ number: 1, madeLiveAt: 't3', liveUntil: null });
+    expect(back.versions.map((v) => v.number)).toEqual([2, 1]);
+    expect(back.versions[0]).toMatchObject({ number: 2, liveUntil: 't3' });
+    expect(back.draft).toBe(fs.draft);
+    expect(() => goBack(fs, 9, by('t3'))).toThrow();
+  });
+  it('opening a version as the draft changes nothing that is live', () => {
+    const opened = openAsDraft(fs, 1, 't3');
+    expect(opened.liveVersion).toBe(fs.liveVersion);
+    expect(opened.draft).toMatchObject({ baseVersion: 1, changesSinceBase: 0 });
+    expect(opened.draft.definition).not.toBe(fs.versions[1].definition);
+    expect(summaryLine(opened)).toBe('Live v2');
+  });
+});
+
+describe('counting changes', () => {
+  it('ignores where steps sit on the canvas', () => {
+    const live = enrolmentFlow('ready');
+    const draft = clone(live);
+    draft.nodes[0].x += 400;
+    expect(diffFlows(live, draft)).toEqual([]);
+    draft.nodes = draft.nodes.filter((n) => n.id !== 'en03');
+    draft.nodes.find((n) => n.id === 'en02')!.exits.find((e) => e.name === 'No')!.to = null;
+    expect(diffFlows(live, draft).map((c) => c.kind).sort()).toEqual(['removed', 'rerouted']);
+  });
+});
+
+describe('scenarios for the AI test', () => {
   const flow = enrolmentFlow('ready');
   it('counts the ways the conversation can end', () => {
     expect(endings(flow)).toHaveLength(6);
@@ -125,40 +255,5 @@ describe('paths and scenarios', () => {
     const results = replyPaths(flow, assets).map((p) => runScenario(flow, assets, p).result);
     expect(results).toContain('pass');
     expect(results).toContain('fail');
-  });
-  it('counts only current records, and each ending once', () => {
-    const r = readinessOf(input(flow, { tried: [tried(0), { ...tried(0), id: 't2', kind: 'whatsapp' }, { ...tried(3), id: 't3', pathKeys: ['en03:Next'] }] }));
-    expect([r.pathsTried, r.pathsTotal]).toEqual([1, 6]);
-  });
-});
-
-describe('versions', () => {
-  const v1def = enrolmentFlow('ready');
-  const r = readinessOf(input(v1def));
-  it('first go-live makes version 1, an update makes version 2, and going back keeps both', () => {
-    const a = { ...state(r, v1def), ...goLive(state(r, v1def), { author: 'Me', at: 'now', note: 'First launch' }) };
-    expect([a.status, a.liveVersion!.number, a.draft]).toEqual(['live', 1, null]);
-    const draft = clone(v1def);
-    draft.nodes[0].config.text = 'Namaste! Would you like to join?';
-    const b = { ...a, ...goLive({ ...a, draft: { definition: draft, savedAt: '', readiness: r } }, { author: 'Me', at: 'later', note: 'Shorter welcome' }) };
-    expect(b.versions.map((v) => v.number)).toEqual([2, 1]);
-    expect(a.liveVersion!.definition.nodes[0].config.text).not.toBe('Namaste! Would you like to join?');
-    const c = { ...b, ...goBack(b, 1, 'live', { author: 'Me', at: 'after' }) };
-    expect(c.versions.map((v) => v.number)).toEqual([3, 2, 1]);
-    expect(c.liveVersion!.definition.nodes[0].config.text).toBe(v1def.nodes[0].config.text);
-    expect(goBack(b, 1, 'draft', { author: 'Me', at: 'after' }).draft!.definition.nodes[0].config.text).toBe(v1def.nodes[0].config.text);
-  });
-  it('lists what changed, ignoring where steps sit on the canvas', () => {
-    const draft = clone(v1def);
-    draft.nodes[0].x += 400;
-    expect(diffFlows(v1def, draft)).toEqual([]);
-    draft.nodes[0].config.text = 'Namaste! Would you like to join?';
-    expect(wordingOnly(diffFlows(v1def, draft))).toBe(true);
-    draft.nodes = draft.nodes.filter((n) => n.id !== 'en03');
-    draft.keywords = 'enrol, join';
-    const changes = diffFlows(v1def, draft);
-    expect(changes.map((c) => c.kind).sort()).toEqual(['keywords', 'removed', 'reworded']);
-    expect(wordingOnly(changes)).toBe(false);
-    expect(changeSummary(changes)).toBe('1 step removed, 1 message reworded, keywords changed');
   });
 });

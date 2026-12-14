@@ -89,7 +89,6 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
   // why the step is outlined, said in words as well as colour
   const mark = useStore((s) => (s.highlight?.stepIds.includes(id) ? s.highlight.level : null));
   const changed = useStore((s) => changedSteps(s).has(id));
-  const noted = useStore((s) => s.pub.tried.filter((r) => r.rev === s.pub.rev).flatMap((r) => r.notes || []).filter((n) => n.stepId === id && !n.resolved).length);
   if (!node) return null;
   // a message with buttons shows as an interactive message, however it was created
   const vt = node.type === 'send_msg' || node.type === 'send_interactive_msg' ? msgType(node.config) : node.type;
@@ -108,11 +107,10 @@ const StepNode = memo(function StepNode({ id, selected }: { id: string; selected
     >
       <Handle type="target" position={Position.Top} />
       {isStart && <div className="absolute -top-7 left-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">{t('FLOW START')}</div>}
-      {(mark || changed || noted > 0) && (
+      {(mark || changed) && (
         <div className="absolute -top-7 right-0 flex gap-1" data-testid="node-marks">
-          {mark && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold text-white ${mark === 'blocker' ? 'bg-[#b42318]' : mark === 'advisory' ? 'bg-[#b45309]' : 'bg-[#0c7742]'}`}>{mark === 'blocker' ? t('Must fix') : mark === 'advisory' ? t('Worth a look') : t('Suggestion')}</span>}
+          {mark && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold text-white ${mark === 'must_fix' ? 'bg-[#b42318]' : 'bg-[#b45309]'}`}>{mark === 'must_fix' ? t('Must fix') : t('Worth a look')}</span>}
           {changed && <span className="rounded-full bg-[#b45309] px-2 py-0.5 text-[10.5px] font-semibold text-white" data-testid="changed-label">{t('Changed')}</span>}
-          {noted > 0 && <span className="flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[10.5px] font-semibold text-white" data-testid="note-marker"><Icon name="MessageSquare" size={10} color="#fff" />{noted === 1 ? t('1 note') : t('{{n}} notes', { n: noted })}</span>}
         </div>
       )}
       <AiBar node={node} />
