@@ -29,7 +29,8 @@ implementation brief "Publish journey v2". Where the two differ on labels, the b
 - **Action bar** (after the flow name): "Preview draft", the Version history button with a one-line summary
   ("Live v3 · Test v4 · Draft has 2 changes"; a new flow reads "Draft · not live yet"), "Publish", "Review".
   No status pill. The save state sits beside the flow name ("edited just now", "No changes since version 4").
-- **Review panel** (right side). Three blocks:
+- **Review panel** (right side, opened by "Review"). Two blocks, and a "Publish" button at the bottom that opens
+  the Publish panel:
   - *Checks.* Run by themselves on every change. "Must fix" and "Worth a look". A row centres the canvas on
     the step and opens its editor. Rows of the same kind are one row with a count. "ignore this" on a Worth a
     look row moves it to a collapsed list; it comes back if its step changes. With no Must fix:
@@ -37,9 +38,11 @@ implementation brief "Publish journey v2". Where the two differ on labels, the b
   - *AI test (optional).* "Let AI test this flow", available when checks pass. Opens Glific AI, which shows
     three steps (draft scenarios, run them in simulation, summary and suggestions). Review keeps one line:
     "AI test run today · 4 scenarios · 3 suggestions".
-  - *Publish.* "Publish as test version" and "Publish as live version". Both are enabled as soon as there is
-    no Must fix. With a Must fix both are disabled and a line reads "Fix 2 items before publishing" with
-    "Show me".
+- **Publish panel** (right side, opened by "Publish"). Its own panel, so pressing "Publish" shows the publish
+  options and nothing else. "Publish as test version" and "Publish as live version" are enabled as soon as
+  there is no Must fix. With a Must fix both are disabled and a line reads "Fix 2 items before publishing"
+  with "Show me", which opens Review at the step. Below the buttons: the live version with its share options,
+  and the test version with its link.
 - **Publish as test version.** A small confirmation with the next number and an optional note. Then a Test
   version block: an editable message for the team with the test link, "Copy message", a QR code, and a switch
   that turns the test link on or off.
@@ -47,8 +50,8 @@ implementation brief "Publish journey v2". Where the two differ on labels, the b
   changed since; otherwise the checked draft under the next number. The first time only, it asks for keywords
   (checked as typed) and how the flow behaves. If people are in the flow it says how many, and how many are at
   a step that was removed. Afterwards: "Version 4 is live. Share it with your users." with copy link, QR code
-  and send to a collection. The same share actions stay in the Review panel under "Live version", right
-  below the publish buttons, so "Publish" in the action bar always leads to them.
+  and send to a collection. The same share actions stay in the Publish panel under "Live version", right
+  below the publish buttons. A flow with more than one keyword asks which keyword the link and QR code use.
 - **Version history** (a panel opened from the action bar). Live and Test version pinned, then Draft, then
   earlier versions newest first. The Draft card also lists every change made to the draft, with Restore;
   there is no separate draft history. View (read-only on the canvas, with "Back to draft"), Open as draft,
@@ -65,7 +68,7 @@ implementation brief "Publish journey v2". Where the two differ on labels, the b
 | State: versions, test and live numbers, test link switch, settings, ignored findings, AI test record | the `pub` slice of `src/store/FlowStore.ts` |
 | What buttons do | `src/services/Journey.ts`; kept across reloads by `src/services/Persist.ts` |
 | Action bar, save state, viewing banner | `src/containers/Flow/Publish/ActionBar.tsx` |
-| Review panel | `src/containers/Flow/Publish/ReviewPanel.tsx` |
+| Review panel and Publish panel | `src/containers/Flow/Publish/ReviewPanel.tsx` |
 | Publish, share, keyword and delete sheets | `src/containers/Flow/Publish/PublishSheets.tsx` |
 | Version history | `src/containers/Flow/Publish/VersionHistory.tsx` |
 | Preview (draft or test version) and its logs | `src/components/simulator/Simulator.tsx` |

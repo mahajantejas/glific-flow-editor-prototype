@@ -68,7 +68,7 @@ type State = {
   selectedId: string | null;
   lang: string;
   /** The panel beside the canvas: Glific AI, Review, or Version history. */
-  side: 'assistant' | 'review' | 'versions' | null;
+  side: 'assistant' | 'review' | 'publish' | 'versions' | null;
   /** Bumped to bring a block of the Review panel into view. */
   reviewFocus: { block: 'top' | 'ai' | 'publish' | 'test'; tick: number };
   askTick: number; // bumped to move the cursor into the assistant's box
