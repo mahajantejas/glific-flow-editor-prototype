@@ -6,7 +6,7 @@
 //   - write:      a reference -> the expression string         (toExpression)
 //   - catalogue:  what exists in this flow, and whether it is available at a given step (buildCatalogue)
 //   - resolve:    fill references with sample values for previews (resolveText)
-//   - upkeep:     rename and delete handling, and the checks shown in the readiness panel
+//   - upkeep:     rename and delete handling, and the checks shown in the Review panel
 // The picker, the chips, the preview and a future "all data" side panel all read the same catalogue.
 import { t } from 'i18next';
 import type { Flow, FlowNode } from './FlowModel';

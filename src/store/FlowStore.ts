@@ -4,7 +4,7 @@ import { emptyAssets, type Assets, type SampleContact } from '../api/types';
 import { ownResults, renameResult, resultsOf, usersOf } from '../common/SavedInfo';
 import { translatables } from '../common/FlowEngine';
 import { blankFlow, clone, makeNode, syncExits, uid, type AiOp, type ChatMsg, type Flow, type FlowNode, type Revision } from '../common/FlowModel';
-import { goBack, goLive, keywordsOf, readinessOf, settled, stageOf, type Finding, type FlowSettings, type FlowState, type FlowStatus, type Readiness, type Scenario, type TryRecord, type Version } from '../common/Publish';
+import { diffFlows, keywordsOf, testKeywordOf, type CheckEnv, type Finding, type FlowSettings, type FlowState, type Version } from '../common/Publish';
 import { t } from 'i18next';
 
 export * from '../common/FlowModel';
@@ -12,50 +12,43 @@ export * from '../common/FlowModel';
 /** The one mock user. The prototype has no logins. */
 export const ME = 'Tejas';
 
-/** Where one flow is on its way to live. With `flow` (the draft, or the live version when there is no draft) this makes up FlowState. */
+/** Where one flow stands: its numbered versions, which of them is the test version and which is live. With `flow` (always the draft, unless a numbered version is being viewed) this makes up FlowState. */
 export type Journey = {
-  status: FlowStatus;
+  testVersion: Version | null;
   liveVersion: Version | null;
+  /** Every numbered version, newest first. */
   versions: Version[];
+  testLinkEnabled: boolean;
+  /** Asked once, at the first live publish. */
   settings: FlowSettings | null;
-  purpose: string;
-  scenarios: Scenario[];
+  /** Mock: people in the live flow now, and the steps some of them are at. */
   activeContacts: number;
-  usedBy: FlowState['usedBy'];
-  /** There is an editable copy. Always true before the first go-live. */
-  hasDraft: boolean;
+  peopleAt: Record<string, number>;
+  /** The numbered version the draft was last published as, or opened from. */
+  base: number | null;
   savedAt: number;
-  /** Counts edits to the draft. A try record made on an earlier count is stale. */
-  rev: number;
-  tried: TryRecord[];
-  aiReview: Readiness['aiReview'];
-  suggestions: Finding[];
-  /** Advisories marked "This is intended", with what they were about at the time. */
-  setAside: Record<string, { note: string; sig: string }>;
-  /** AI suggestions marked "Not needed", remembered until the step changes. */
-  dismissed: Record<string, string>;
-  /** While a draft exists, which of the two the canvas shows. */
-  viewing: 'draft' | 'live';
-  /** The draft, kept aside while the canvas shows the live version. */
+  /** "Worth a look" findings marked "ignore this", with what each was about at the time. */
+  ignored: Record<string, string>;
+  /** The last AI test of this draft. Its scenarios, results and suggestions are in the Glific AI panel, not here. */
+  aiTest: { ranAt: number; scenarios: number; suggestions: number } | null;
+  /** A numbered version shown read-only on the canvas, and the draft kept aside meanwhile. */
+  viewing: number | null;
   stash: Flow | null;
-  /** How people start this flow, as ticked on the go-live sheet. */
-  starts: { word: boolean; send: boolean; flow: boolean };
-  /** When the live flow was last updated, for the "Since updating" card. */
-  updatedAt: number | null;
   lastEditedBy: string;
   lastEditedAt: number;
 };
 export const freshJourney = (): Journey => ({
-  status: 'not_live', liveVersion: null, versions: [], settings: null, purpose: '', scenarios: [], activeContacts: 0, usedBy: { keywords: 0, scheduledSends: 0, parentFlows: 0 },
-  hasDraft: true, savedAt: Date.now(), rev: 0, tried: [], aiReview: null, suggestions: [], setAside: {}, dismissed: {}, viewing: 'draft', stash: null,
-  starts: { word: true, send: false, flow: false }, updatedAt: null, lastEditedBy: ME, lastEditedAt: Date.now(),
+  testVersion: null, liveVersion: null, versions: [], testLinkEnabled: false, settings: null, activeContacts: 0, peopleAt: {}, base: null, savedAt: Date.now(),
+  ignored: {}, aiTest: null, viewing: null, stash: null, lastEditedBy: ME, lastEditedAt: Date.now(),
 });
 
-export type Sheet = 'try' | 'go_live' | 'update' | 'share' | 'turn_off' | 'versions' | 'keywords' | 'settings' | 'delete' | 'discard' | 'translate' | 'import';
-export type TryRun = { kind: 'editor' | 'whatsapp' | 'web'; replay?: { text: string; timeout: boolean }[] };
+export type Sheet = 'publish_test' | 'publish_live' | 'share' | 'keywords' | 'settings' | 'delete' | 'translate' | 'import';
+/** The preview is open. draft: Preview draft. test: the test link was opened, so the frozen test version runs. */
+export type TryRun = { kind: 'draft' | 'test'; replay?: { text: string; timeout: boolean }[] };
 export type Notice = { id: string; at: number; text: string; read?: boolean };
 
 type State = {
+  /** The draft. While `pub.viewing` is set, the numbered version on screen instead. */
   flow: Flow;
   pub: Journey;
   /** Keywords that already start another live flow. */
@@ -63,21 +56,21 @@ type State = {
   /** The dialog that is open, if any. One at a time, so any surface can open any of them. */
   sheet: Sheet | null;
   sheetArg: any;
-  /** A draft being tried: the preview is open in this mode. */
   tryRun: TryRun | null;
-  /** Steps outlined on the canvas because a readiness row points at them. */
+  /** Steps outlined on the canvas because a Review row points at them. */
   highlight: { stepIds: string[]; level: Finding['level'] } | null;
   page: 'editor' | 'flows';
   toasts: Notice[];
   notifications: Notice[];
-  /** Prototype-only switches, set from the prototype menu. */
-  proto: { requireTest: boolean; trial: boolean; hasNumber: boolean };
   past: Flow[];
   future: Flow[];
   revisions: Revision[];
   selectedId: string | null;
   lang: string;
-  side: 'assistant' | 'readiness' | null;
+  /** The panel beside the canvas: Glific AI, Review, or Version history. */
+  side: 'assistant' | 'review' | 'versions' | null;
+  /** Bumped to bring a block of the Review panel into view. */
+  reviewFocus: { block: 'top' | 'ai' | 'publish' | 'test'; tick: number };
   askTick: number; // bumped to move the cursor into the assistant's box
   assets: Assets;
   chat: ChatMsg[];
@@ -107,7 +100,7 @@ type State = {
   requestRemove: (id: string) => void;
   applyAi: (ops: AiOp[], label: string) => void;
   resolveAi: (id: string | 'all', accept: boolean) => void;
-  say: (m: Omit<ChatMsg, 'id'>) => void;
+  say: (m: Omit<ChatMsg, 'id'>) => string;
   setI18n: (lang: string, key: string, value: string) => void;
   markFresh: (lang: string, keys: string[]) => void;
   addAsset: (kind: keyof Assets, item: any) => void;
@@ -117,38 +110,39 @@ type State = {
   setPub: (p: Partial<Journey>) => void;
   /** Tell the user something happened: a toast now, and a line in the notification list. */
   notify: (text: string) => void;
-  /** Record that the draft was tried, or add to the record of the same kind made on this draft. */
-  addTry: (r: Pick<TryRecord, 'kind' | 'pathKeys'> & Partial<TryRecord>) => string;
-  /** Start a draft of the live flow, or reopen the one there is. */
-  makeChanges: () => void;
-  discardDraft: () => void;
-  /** Show the draft or the live version on the canvas. */
-  view: (which: 'draft' | 'live') => void;
-  /** Make the draft the live flow: version 1 on first launch, the next version on an update. */
-  goLive: (note: string) => void;
-  goBackTo: (version: number, as: 'live' | 'draft') => void;
+  /** Show a numbered version read-only on the canvas, or go back to the draft (null). */
+  view: (version: number | null) => void;
+  /** Take a changed FlowState from one of the publish functions in common/Publish.ts. */
+  adopt: (next: FlowState) => void;
 };
 
-/** The canvas can be edited: there is a draft, and it is the draft that is showing. */
-export const canEdit = (s: Pick<State, 'pub'>) => s.pub.hasDraft && s.pub.viewing === 'draft' && s.pub.status !== 'waiting';
+/** The canvas can be edited: it is the draft that is showing. A numbered version is never edited. */
+export const canEdit = (s: Pick<State, 'pub'>) => s.pub.viewing == null;
+/** The draft, whatever the canvas is showing. */
+export const draftOf = (s: Pick<State, 'flow' | 'pub'>): Flow => (s.pub.viewing != null && s.pub.stash ? s.pub.stash : s.flow);
 
-/** The one readiness object for the flow on screen. The pill, the panel and the sheets all read this, and nothing else runs checks. */
-export const readinessFrom = (s: Pick<State, 'flow' | 'pub' | 'assets' | 'liveKeywords' | 'editing'>): Readiness => {
-  const flow = s.pub.viewing === 'live' && s.pub.stash ? s.pub.stash : s.flow;
-  return readinessOf({ flow, env: { assets: s.assets, otherKeywords: s.liveKeywords, newStepId: s.editing?.isNew ? s.editing.id : null }, rev: s.pub.rev, tried: s.pub.tried, aiReview: s.pub.aiReview, suggestions: s.pub.suggestions, setAside: s.pub.setAside, dismissed: s.pub.dismissed });
-};
-/** The flow's state in the shape the stage functions in common/Publish.ts work on. */
-export function flowStateFrom(s: Pick<State, 'flow' | 'pub'>, readiness: Readiness): FlowState {
+let counted: { base: Flow; draft: Flow; n: number } | null = null;
+/** How many changes the draft holds since the numbered version it started from. */
+export function changesSinceBase(s: Pick<State, 'flow' | 'pub'>): number {
+  const base = s.pub.versions.find((v) => v.number === s.pub.base)?.definition;
+  const draft = draftOf(s);
+  if (!base) return 0;
+  if (!counted || counted.base !== base || counted.draft !== draft) counted = { base, draft, n: diffFlows(base, draft).length };
+  return counted.n;
+}
+
+/** The flow's state in the shape the publish functions in common/Publish.ts work on. */
+export function flowStateFrom(s: Pick<State, 'flow' | 'pub'>): FlowState {
   const p = s.pub;
-  const definition = p.viewing === 'live' && p.stash ? p.stash : s.flow;
+  const definition = draftOf(s);
   return {
-    status: p.status,
-    liveVersion: p.liveVersion && !p.hasDraft ? { ...p.liveVersion, evidence: readiness } : p.liveVersion,
-    draft: p.hasDraft ? { definition, savedAt: new Date(p.savedAt).toISOString(), readiness } : null,
-    versions: p.versions, settings: p.settings, keywords: keywordsOf(definition), purpose: p.purpose, scenarios: p.scenarios, activeContacts: p.activeContacts, usedBy: p.usedBy,
+    name: definition.name, keywords: keywordsOf(definition), channel: definition.channel === 'Web' ? 'web' : 'whatsapp',
+    draft: { definition, savedAt: new Date(p.savedAt).toISOString(), changesSinceBase: changesSinceBase(s), baseVersion: p.base },
+    testVersion: p.testVersion, liveVersion: p.liveVersion, versions: p.versions, testLinkEnabled: p.testLinkEnabled,
+    testKeyword: p.testVersion ? testKeywordOf(p.testVersion.definition) : null, settings: p.settings, activeContacts: p.activeContacts,
   };
 }
-export const stageFrom = (s: Pick<State, 'flow' | 'pub'>, readiness: Readiness) => stageOf(flowStateFrom(s, readiness), s.pub.rev);
+export const checkEnvFrom = (s: Pick<State, 'assets' | 'liveKeywords' | 'editing'>): CheckEnv => ({ assets: s.assets, otherKeywords: s.liveKeywords, newStepId: s.editing?.isNew ? s.editing.id : null });
 
 const get1 = (f: Flow, id: string) => f.nodes.find((n) => n.id === id)!;
 
@@ -201,10 +195,10 @@ export const useStore = create<State>((set, get) => ({
   page: 'editor',
   toasts: [],
   notifications: [],
-  proto: { requireTest: false, trial: false, hasNumber: true },
   selectedId: null,
   lang: 'base',
   side: 'assistant',
+  reviewFocus: { block: 'top', tick: 0 },
   askTick: 0,
   assets: emptyAssets(),
   chat: [],
@@ -218,13 +212,12 @@ export const useStore = create<State>((set, get) => ({
   set: (p) => set(p),
   commit: (label, fn) => {
     const s = get();
-    // a live flow is never edited directly: changes go to a draft
+    // a numbered version is never edited: changes go to the draft
     if (!canEdit(s)) {
-      if (!s.toasts.some((x) => x.id === 'read-only')) { set({ toasts: [...s.toasts, { id: 'read-only', at: Date.now(), text: s.pub.status === 'waiting' ? t('This flow is waiting for WhatsApp. Stop waiting to change it.') : s.pub.viewing === 'live' && s.pub.hasDraft ? t('You are looking at the live version. Switch to Draft to make changes.') : t('This flow is live. Choose Make changes to edit a draft of it.') }] }); setTimeout(() => set((x) => ({ toasts: x.toasts.filter((y) => y.id !== 'read-only') })), 4000); }
+      if (!s.toasts.some((x) => x.id === 'read-only')) { set({ toasts: [...s.toasts, { id: 'read-only', at: Date.now(), text: t('You are looking at version {{n}}. Go back to the draft to make changes.', { n: s.pub.viewing }) }] }); setTimeout(() => set((x) => ({ toasts: x.toasts.filter((y) => y.id !== 'read-only') })), 4000); }
       return;
     }
-    // the name, keywords and description do not change what a conversation does, so what was tried still counts
-    const edited = { rev: s.pub.rev + (label === 'Edited flow settings' ? 0 : 1), savedAt: Date.now(), lastEditedBy: ME, lastEditedAt: Date.now() };
+    const edited = { savedAt: Date.now(), lastEditedBy: ME, lastEditedAt: Date.now() };
     const next = clone(s.flow);
     fn(next);
     const rev: Revision = { id: uid(), at: Date.now(), label, by: 'You', flow: next };
@@ -239,12 +232,12 @@ export const useStore = create<State>((set, get) => ({
   undo: () => {
     const s = get();
     if (!s.past.length || !canEdit(s)) return;
-    set({ flow: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.flow, ...s.future], pub: { ...s.pub, rev: s.pub.rev + 1, savedAt: Date.now() } });
+    set({ flow: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.flow, ...s.future], pub: { ...s.pub, savedAt: Date.now() } });
   },
   redo: () => {
     const s = get();
     if (!s.future.length || !canEdit(s)) return;
-    set({ flow: s.future[0], future: s.future.slice(1), past: [...s.past, s.flow], pub: { ...s.pub, rev: s.pub.rev + 1, savedAt: Date.now() } });
+    set({ flow: s.future[0], future: s.future.slice(1), past: [...s.past, s.flow], pub: { ...s.pub, savedAt: Date.now() } });
   },
   select: (id, focus) => set((s) => ({ selectedId: id, focusTick: focus ? s.focusTick + 1 : s.focusTick })),
   addNode: (type, x, y, config, link) => {
@@ -363,7 +356,7 @@ export const useStore = create<State>((set, get) => ({
       }
     });
   },
-  say: (m) => set((s) => ({ chat: [...s.chat, { ...m, id: uid() }] })),
+  say: (m) => { const id = uid() + uid(); set((s) => ({ chat: [...s.chat, { ...m, id }] })); return id; },
   setI18n: (lang, key, value) =>
     get().commit('Edited translation', (f) => {
       f.i18n[lang] = f.i18n[lang] || {};
@@ -377,7 +370,7 @@ export const useStore = create<State>((set, get) => ({
   restore: (rev) => {
     const s = get();
     if (!canEdit(s)) return;
-    set({ flow: clone(rev.flow), past: [...s.past, s.flow], future: [], pub: { ...s.pub, rev: s.pub.rev + 1, savedAt: Date.now() } });
+    set({ flow: clone(rev.flow), past: [...s.past, s.flow], future: [], pub: { ...s.pub, savedAt: Date.now() } });
   },
   setPub: (p) => set((s) => ({ pub: { ...s.pub, ...p } })),
   notify: (text) => {
@@ -385,47 +378,22 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ toasts: [...s.toasts, n], notifications: [n, ...s.notifications].slice(0, 30) }));
     setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== n.id) })), 6000);
   },
-  addTry: (r) => {
+  view: (version) => {
     const s = get();
-    const same = s.pub.tried.find((x) => x.kind === r.kind && x.rev === s.pub.rev && r.kind !== 'invite');
-    const id = same?.id ?? uid() + uid();
-    const pathKeys = [...new Set([...(same?.pathKeys || []), ...r.pathKeys])];
-    const rec: TryRecord = { who: ME, ...same, ...r, id, at: new Date().toISOString(), rev: s.pub.rev, pathKeys, paths: pathKeys.length };
-    set({ pub: { ...s.pub, tried: [rec, ...s.pub.tried.filter((x) => x.id !== id)] } });
-    return id;
+    const draft = draftOf(s);
+    if (version == null) return set({ flow: draft, selectedId: null, editing: null, highlight: null, pub: { ...s.pub, viewing: null, stash: null } });
+    const v = s.pub.versions.find((x) => x.number === version);
+    if (v) set({ flow: v.definition, selectedId: null, editing: null, highlight: null, tryRun: null, pub: { ...s.pub, viewing: version, stash: draft } });
   },
-  makeChanges: () => {
+  adopt: (next) => {
     const s = get();
-    if (s.pub.hasDraft) return set({ pub: { ...s.pub, viewing: 'draft' }, flow: s.pub.stash ?? s.flow });
-    // the draft starts as a copy of the live version; nothing tried on an earlier draft carries over
-    set({ flow: clone(s.flow), past: [], future: [], revisions: [], pub: { ...s.pub, hasDraft: true, viewing: 'draft', stash: null, rev: 0, savedAt: Date.now(), tried: [], aiReview: null, suggestions: [], dismissed: {} } });
-  },
-  discardDraft: () => {
-    const s = get();
-    if (!s.pub.liveVersion) return;
-    set({ flow: clone(s.pub.liveVersion.definition), past: [], future: [], revisions: [], selectedId: null, editing: null, highlight: null, pub: { ...s.pub, hasDraft: false, viewing: 'draft', stash: null, tried: [], aiReview: null, suggestions: [] } });
-  },
-  view: (which) => {
-    const s = get();
-    if (!s.pub.hasDraft || !s.pub.liveVersion || which === s.pub.viewing) return;
-    if (which === 'live') set({ flow: s.pub.liveVersion.definition, selectedId: null, editing: null, pub: { ...s.pub, viewing: 'live', stash: s.flow } });
-    else set({ flow: s.pub.stash ?? s.flow, selectedId: null, pub: { ...s.pub, viewing: 'draft', stash: null } });
-  },
-  goLive: (note) => {
-    const s = get();
-    const readiness = readinessFrom(s);
-    const next = goLive(flowStateFrom(s, readiness), { author: ME, at: new Date().toISOString(), note });
-    const first = !s.pub.liveVersion;
-    // the numbers of people and uses are mocked: a real account reports them
-    set({ flow: next.liveVersion!.definition, past: [], future: [], revisions: [], selectedId: null, editing: null, highlight: null,
-      pub: { ...s.pub, status: 'live', liveVersion: next.liveVersion, versions: next.versions, hasDraft: false, viewing: 'draft', stash: null, tried: [], suggestions: [], aiReview: null,
-        activeContacts: first ? 0 : s.pub.activeContacts, usedBy: { keywords: keywordsOf(settled(s.flow)).length, scheduledSends: s.pub.starts.send ? 1 : 0, parentFlows: s.pub.starts.flow ? 1 : 0 }, updatedAt: first ? null : Date.now() } });
-  },
-  goBackTo: (number, as) => {
-    const s = get();
-    const next = goBack(flowStateFrom(s, readinessFrom(s)), number, as, { author: ME, at: new Date().toISOString() });
-    if (as === 'draft') set({ flow: next.draft!.definition, past: [], future: [], revisions: [], selectedId: null, editing: null, pub: { ...s.pub, hasDraft: true, viewing: 'draft', stash: null, rev: 0, savedAt: Date.now(), tried: [], aiReview: null, suggestions: [] } });
-    else set({ flow: next.liveVersion!.definition, past: [], future: [], revisions: [], selectedId: null, editing: null, pub: { ...s.pub, status: 'live', liveVersion: next.liveVersion!, versions: next.versions!, hasDraft: false, viewing: 'draft', stash: null, tried: [], updatedAt: Date.now() } });
+    const draft = draftOf(s);
+    const reopened = next.draft.definition !== draft; // "Open as draft" put a numbered version in the draft's place
+    set({
+      flow: next.draft.definition, ...(reopened ? { past: [], future: [], revisions: [], selectedId: null, editing: null, highlight: null } : {}),
+      pub: { ...s.pub, testVersion: next.testVersion, liveVersion: next.liveVersion, versions: next.versions, testLinkEnabled: next.testLinkEnabled, settings: next.settings, base: next.draft.baseVersion, viewing: null, stash: null,
+        ...(reopened ? { savedAt: Date.now(), ignored: {}, aiTest: null } : {}) },
+    });
   },
 }));
 

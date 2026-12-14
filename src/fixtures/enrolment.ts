@@ -1,9 +1,9 @@
-// The "Enrolment" sample flow, seeded so every stage of the journey to live can be reached. Everything here is fictional.
+// The "Enrolment" sample flow, seeded so every state of the publish journey can be reached. Everything here is fictional.
 // Only the mock layer in src/api may import this file.
 import { translatables } from '../common/FlowEngine';
 import { blankFlow, makeNode as mk, syncExits, type Flow, type FlowNode } from '../common/FlowModel';
 
-export type EnrolmentVariant = 'seed' | 'ready' | 'pending';
+export type EnrolmentVariant = 'seed' | 'ready';
 
 const X = 320;
 const row = (i: number) => 40 + i * 200;
@@ -30,12 +30,12 @@ const MARATHI: Record<string, string> = {
 };
 
 /**
- * seed: three things to fix (a deleted contact field, a rejected template after a two-day wait, a keyword another flow uses),
+ * seed: two things to fix (a deleted contact field used in a message, a rejected template after a two-day wait),
  * plus four replies that lead nowhere and Marathi missing for two messages.
- * ready: the three fixed. pending: as ready, but the template is still waiting for WhatsApp.
+ * ready: the two fixed, so checks pass.
  */
 export function enrolmentFlow(variant: EnrolmentVariant = 'seed'): Flow {
-  const f = blankFlow('Enrolment', variant === 'seed' ? 'enrol, tips' : 'enrol');
+  const f = blankFlow('Enrolment', 'enrol, dakhila');
   f.id = 'f-enrolment';
   f.uuid = '5c1f0e0a-7d1b-4c59-9a43-3f1f2a6b9e10';
   f.description = 'Signs a new mother up for weekly nutrition tips.';
@@ -55,7 +55,6 @@ export function enrolmentFlow(variant: EnrolmentVariant = 'seed'): Flow {
   pause.id = 'en12';
   const tip = mk('send_msg', X, row(11), variant === 'seed'
     ? { useTemplate: true, template: 'camp_announcement', templateVars: ['Friday 21 Nov', 'the Rampur school'] }
-    : variant === 'pending' ? { useTemplate: true, template: 'survey_invite', templateVars: ['@contact.name'] }
     : { useTemplate: true, template: 'weekly_reminder', templateVars: ['@contact.name', '1'] });
   tip.id = 'en13';
 

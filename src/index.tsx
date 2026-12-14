@@ -14,7 +14,7 @@ if (import.meta.env.DEV) (window as any).__store = useStore
 const [assets, sampleContacts, liveKeywords] = await Promise.all([getAssets(), getSampleContacts(), getLiveKeywords()])
 useStore.setState({ assets, sampleContacts, liveKeywords, previewContactId: sampleContacts[0]?.id ?? null })
 // A reload brings back the draft, its undo history and where the flow was on its way to live. A first visit opens the Enrolment sample.
-if (!restore()) useStore.setState({ flow: await loadFlow('enrolment'), side: 'readiness' })
+if (!restore()) useStore.setState({ flow: await loadFlow('enrolment'), side: 'review' })
 startAutosave()
 startPersisting()
 

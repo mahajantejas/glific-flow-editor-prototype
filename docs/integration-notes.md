@@ -83,7 +83,6 @@ the editor's working model with `src/services/GlificFlowJson.ts`.
 |---|---|---|
 | `getFlow(id)` | One of three sample flows as a Glific flow file: Registration, a large survey, or empty | `GET /flow-editor/revisions/<uuid>` for the definition, plus the `flows(filter: { uuid })` query for name, keywords and flags |
 | `saveFlow(file)` | `{ uuid }`. The file is kept in memory until the page reloads. Called about a second after every change | `POST /flow-editor/revisions/<uuid>` |
-| `publishFlow(uuid)` | `{ success: true, errors: [] }` | `publishFlow(uuid)` mutation, which returns `errors { message category blocking nodeUuid }` |
 
 Not behind the api:
 
@@ -96,7 +95,7 @@ Not behind the api:
   validation) are fields on the flow record in Glific (`updateFlow`). Here they ride along under
   `_ui.editor` in the file.
 
-❓ **Publish errors.** `publishFlow` can return blocking errors with a `nodeUuid`. The go-live sheet would show the
+❓ **Publish errors.** Glific's `publishFlow` mutation can return blocking errors with a `nodeUuid`. The Review panel shows the
 editor's own checks and does not yet show what the backend returns. Step uuids are stable, so backend errors
 can be pointed at the right step.
 
@@ -158,27 +157,32 @@ for `_ui.editor` in general.
 ❓ **Checks.** The backend's publish check should also reject a reference to a contact field or result that does
 not exist, so the block does not depend on the browser.
 
-## Journey to live (`src/api/publish.ts`)
+## Publish journey (`src/api/publish.ts`)
 
-Everything the journey needs from the backend comes through this one file, with sample data behind it.
+Everything the publish journey needs from the backend comes through this one file, with sample data behind
+it. Each function is marked `TODO(engineering)`.
 
 | Function | What it stands in for |
 |---|---|
-| `getFlowRows`, `getLiveKeywords` | The flows list, and which keywords already start a live flow |
-| `createTryCode`, `sendDraftToMyWhatsApp` | Running a draft for one number without a keyword |
-| `getTesters`, `inviteTesters`, `waitForTester` | Inviting staff to try a draft and collecting their notes |
-| `proposeScenarios`, `runScenarios` | Saved conversations, proposed by AI and replayed against the draft |
-| `AI_PASSES`, `reviewPass`, `proposeReplyFixes` | The six AI review passes and "Fix all with AI" |
-| `testWebhook`, `estimateSend`, `getSinceUpdating` | Webhook "Test now", cost of a send, figures after an update |
+| `getFlowRows`, `getLiveKeywords` | The flows list with each flow's live, test and draft summary, and which keywords already start a live flow |
+| `publishTestVersion`, `setTestLink`, `testLinkFor` | Freezing the draft as a numbered test version, reachable by a test keyword (WhatsApp) or a web link, and switching that link on or off |
+| `publishLiveVersion`, `shareLinkFor` | Making a numbered version live, and the link that starts it |
+| `getPeopleInFlow` | How many people are in the live flow now, and at which step each is |
+| `draftTestScenarios`, `runTestScenarios`, `suggestAfterTest` | The AI test: draft scenarios, run them in simulation, list suggestions |
+| `estimateSend` | People and cost of sending the flow to a collection |
 
-Making a flow live still goes through `publishFlow` in `src/api/flows.ts` (called by `makeLive` in
-`src/services/FlowSync.ts`). Versions, the draft and try records live in the store's `pub` slice and in the
-browser's local storage; in production they belong to the backend.
+The rules themselves (`check`, `publishAsTest`, `publishAsLive`, `goBack` in `src/common/Publish.ts`) are
+plain functions over one `FlowState` object and do not touch the interface. Versions and the draft live in
+the store's `pub` slice and in the browser's local storage; in production they belong to the backend.
 
-❓ **Open questions.** Six, each marked `TODO(engineering)` in the code and listed in
-[specs/publish-journey.md](specs/publish-journey.md): drafts on WhatsApp for specific numbers, contacts in the
-middle of a flow at an update, flagging test runs, template status events, restoring an old version as live,
-and the cause of lost draft changes.
+❓ **Open questions.** Two, both mocked:
+
+1. **A test version on its test keyword while another version is live.** One flow needs two published
+   definitions at once: the live one on its keywords and the frozen test one on `test_<keyword>` (or a web
+   link), with a switch, and with its runs marked as tests.
+2. **People mid-flow when a new version goes live.** The design moves them to the new version at their
+   current step and stops the flow for anyone whose step was removed. The counts shown before confirming
+   ("42 people…", "3 of them…") must come from the backend.
 
 ## AI (`src/api/ai.ts`)
 

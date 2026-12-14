@@ -38,8 +38,14 @@ design question.
 | 31 | A category WhatsApp changed is "Worth a look", not "Must fix", and stays flagged until the user says "keep it". | The message is still delivered; what changes is the price. People asked to know, not to be stopped. |
 | 32 | A language variant is written on its own screen with every piece of wording beside the original. | A body-only box in a side panel left footers and buttons untranslated (team feedback on the HSM journeys). |
 | 33 | A template has one kind of button, chosen by what the contact should be able to do. | Matches what Glific sends today and keeps the choice to one question. |
-| 30 | Evidence of trying belongs to the draft as it was; any later edit makes it stale. | "Tried" should mean this version was tried. |
-| 31 | AI proposals sit on the canvas as dashed steps and are ignored by checks, versions and the diff until applied. | The AI never changes the flow without acceptance. |
+| 34 | AI proposals sit on the canvas as dashed steps and are ignored by checks, versions and the diff until applied. | The AI never changes the flow without acceptance. |
+| 35 | Three states: Draft, Test version, Live. The draft always exists and is what the canvas shows; numbered versions are frozen copies. Replaces the status pill and its stages (and decision 28's readiness object). | A pill with eight states had to be learned. "What will my users get, what is my team trying, what am I editing" needs no explanation. |
+| 36 | The action bar never changes: Preview draft, version summary, Publish, Review. | Buttons that change label with state were the main source of "where do I press". |
+| 37 | Testing is optional. With no "Must fix", both publish buttons are enabled; nothing asks "are you sure" about not testing. | Blocking on tests taught people to click through. Only real errors stop publishing (decision 26). |
+| 38 | One test version at a time, on a test keyword (`test_` + first keyword) with an on/off switch. Tester notes, one-time codes and invitations are removed. | One link to send, and it keeps working when the test version is replaced. |
+| 39 | The AI test only lists suggestions, in the Glific AI panel. No apply buttons, no "Fix all with AI". | This iteration the AI never changes the flow. |
+| 40 | Going back makes the earlier version live again under its own number. | "Version 3 is live" is easier to follow than a version 6 that is a copy of 3. |
+| 41 | Removed with the old journey: turning a live flow off, going live automatically when a template is approved, discarding a draft. | Out of scope for this iteration; a person presses publish. |
 
 ## Declined for now
 

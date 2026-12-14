@@ -5,32 +5,27 @@ import { CanvasDirection } from './containers/Flow/FlowCanvas/FlowCanvas';
 import { NodeEditor } from './containers/Flow/NodeEditor/NodeEditor';
 import { useStore } from './store/FlowStore';
 import { type Sheet } from './store/FlowStore';
-import { endTry, Phone } from './components/simulator/Simulator';
+import { Phone } from './components/simulator/Simulator';
 import { exportFlow, FlowSettings, ImportDialog, TranslateDialog } from './containers/Flow/FlowPanels/FlowPanels';
 import { FlowList } from './containers/FlowList/FlowList';
-import { GoLiveSheet, KeywordList, ShareSheet } from './containers/Flow/Publish/GoLive';
+import { ActionBar, NotificationList, ProposalBar, SaveState, Toasts, ViewingBar } from './containers/Flow/Publish/ActionBar';
 import { ProtoMenu } from './containers/Flow/Publish/ProtoMenu';
-import { ReadinessPanel } from './containers/Flow/Publish/ReadinessPanel';
-import { LiveBar, MainButton, NotificationList, ProposalBar, StatusPill, Toasts } from './containers/Flow/Publish/StatusBar';
-import { TrySheet } from './containers/Flow/Publish/TrySheet';
-import { DeleteSheet, DiscardSheet, TurnOffSheet, UpdateSheet, VersionsSheet } from './containers/Flow/Publish/UpdateSheet';
-import { useBackgroundScenarios } from './containers/Flow/Publish/useJourney';
+import { DeleteSheet, KeywordList, PublishLiveSheet, PublishTestSheet, ShareSheet } from './containers/Flow/Publish/PublishSheets';
+import { ReviewPanel } from './containers/Flow/Publish/ReviewPanel';
+import { VersionHistory } from './containers/Flow/Publish/VersionHistory';
 import glificMark from './assets/images/glific-mark.png';
 import { Chip, Dialog, Icon, Pop } from './components/UI/UI';
 
 function Header() {
   const flow = useStore((s) => s.flow);
-  const status = useStore((s) => s.pub.status);
-  const versions = useStore((s) => s.pub.versions.length);
+  const everLive = useStore((s) => !!s.pub.liveVersion);
   const set = useStore((s) => s.set);
   const [more, setMore] = useState(false);
   const sheet = (id: Sheet, arg: any = null) => () => { set({ sheet: id, sheetArg: arg }); setMore(false); };
-  const everLive = status === 'live' || status === 'off';
   const items: ([string, () => void, string?] | null)[] = [
     everLive ? [t('Share and start'), sheet('share'), 'menu-share'] : null,
-    [versions ? t('Version history ({{n}})', { n: versions }) : t('Version history'), sheet('versions'), 'menu-versions'],
     [t('Flow settings'), sheet('settings'), 'menu-settings'],
-    status === 'live' ? [t('Turn off'), sheet('turn_off'), 'menu-turn-off'] : status === 'off' ? [t('Turn on'), sheet('turn_off', { on: true }), 'menu-turn-on'] : null,
+    [t('All keywords'), sheet('keywords'), 'menu-keywords'],
     [t('Delete flow'), sheet('delete'), 'menu-delete'],
     ['—', () => {}],
     [t('Import flow from Glific…'), sheet('import')],
@@ -43,18 +38,18 @@ function Header() {
         <div className="flex items-center gap-1.5 truncate text-[15px] font-semibold" data-testid="flow-name">{flow.name}<Icon name="Settings2" size={13} className="text-mute" /></div>
         <div className="truncate text-[11.5px] text-mute">{t('Keywords: {{keywords}}', { keywords: flow.keywords || t('none') })}</div>
       </button>
+      <SaveState />
       <Chip size="sm" variant="soft" color="success">{flow.channel}</Chip>
-      <StatusPill />
       <div className="flex-1" />
       <ProtoMenu />
       <div className="relative">
-        <button className="btn-plain !min-h-9 !px-2 !text-[13px]" onClick={() => setMore(!more)} aria-expanded={more} data-testid="flow-menu">{t('More')}<Icon name="ChevronDown" size={13} /></button>
+        <button className="btn-plain !px-2 !text-[13px]" onClick={() => setMore(!more)} aria-expanded={more} data-testid="flow-menu">{t('More')}<Icon name="ChevronDown" size={13} /></button>
         <Pop open={more} onClose={() => setMore(false)} className="top-full right-0 mt-1 w-56">
-          {items.map((it, i) => (!it ? null : it[0] === '—' ? <div key={i} className="my-1 border-t border-line" /> : <button key={i} className="block min-h-9 w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={it[1]} data-testid={it[2]}>{it[0]}</button>))}
+          {items.map((it, i) => (!it ? null : it[0] === '—' ? <div key={i} className="my-1 border-t border-line" /> : <button key={i} className="block min-h-11 w-full rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-hover" onClick={it[1]} data-testid={it[2]}>{it[0]}</button>))}
         </Pop>
       </div>
-      <button className="btn-quiet" onClick={sheet('translate')} data-testid="translate-btn"><Icon name="Languages" size={14} />{t('Translate')}</button>
-      <MainButton />
+      <button className="btn-plain !px-2" onClick={sheet('translate')} data-testid="translate-btn"><Icon name="Languages" size={14} />{t('Translate')}</button>
+      <ActionBar />
     </div>
   );
 }
@@ -65,14 +60,10 @@ function Sheets() {
   const set = useStore((s) => s.set);
   const close = () => set({ sheet: null, sheetArg: null });
   switch (sheet) {
-    case 'try': return <TrySheet onClose={close} />;
-    case 'go_live': return <GoLiveSheet onClose={close} />;
+    case 'publish_test': return <PublishTestSheet onClose={close} />;
+    case 'publish_live': return <PublishLiveSheet onClose={close} />;
     case 'share': return <ShareSheet onClose={close} />;
-    case 'update': return <UpdateSheet onClose={close} />;
-    case 'versions': return <VersionsSheet onClose={close} />;
-    case 'turn_off': return <TurnOffSheet onClose={close} />;
     case 'delete': return <DeleteSheet onClose={close} />;
-    case 'discard': return <DiscardSheet onClose={close} />;
     case 'settings': return <FlowSettings onClose={close} />;
     case 'translate': return <TranslateDialog onClose={close} />;
     case 'import': return <ImportDialog onClose={close} />;
@@ -193,7 +184,6 @@ export default function App() {
   const side = useStore((s) => s.side);
   const tryRun = useStore((s) => s.tryRun);
   const page = useStore((s) => s.page);
-  useBackgroundScenarios();
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) {
@@ -212,13 +202,14 @@ export default function App() {
         {page === 'flows' ? <FlowList /> : (
           <>
             <Header />
-            <LiveBar />
+            <ViewingBar />
             <LangBar />
             <div className="flex min-h-0 flex-1">
               <div className="relative flex min-w-0 flex-1"><CanvasDirection /><ProposalBar /></div>
-              {tryRun && <Phone onClose={endTry} />}
+              {tryRun && <Phone key={tryRun.kind} onClose={() => useStore.getState().set({ tryRun: null })} />}
               {side === 'assistant' && <Assistant />}
-              {side === 'readiness' && <ReadinessPanel />}
+              {side === 'review' && <ReviewPanel />}
+              {side === 'versions' && <VersionHistory />}
             </div>
           </>
         )}

@@ -17,7 +17,8 @@
 - **Changes are proposals.** Steps the assistant adds or changes are drawn dashed on the canvas. Each can be
   kept or discarded; a bar offers Keep all / Discard all. A "Needs you" list links to steps that want a
   decision.
-- Fixes offered from the readiness panel go through the same keep-or-discard review.
+- "Let AI test this flow" in the Review panel opens this panel with a test card: three steps, the scenarios and
+  the suggestions. It never changes the flow.
 
 ## Acceptance criteria
 1. No assistant change is final until the user keeps it; discarding restores exactly what was there.

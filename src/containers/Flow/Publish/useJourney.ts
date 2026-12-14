@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { t } from 'i18next';
-import { runScenarios } from '../../../api';
-import { currentReadiness } from '../../../services/Journey';
-import { canEdit, flowStateFrom, stageFrom, useStore } from '../../../store/FlowStore';
+import { mustFixOf, summaryLine } from '../../../common/Publish';
+import { checkedAt, currentFindings } from '../../../services/Journey';
+import { canEdit, draftOf, flowStateFrom, useStore } from '../../../store/FlowStore';
 
-/** Readiness, the flow's state and the stage it is at. Every surface of the journey reads from here; none works these out for itself. */
+/** The draft's findings, the flow's state and its one-line summary. Every surface of the journey reads from here; none works these out for itself. */
 export function useJourney() {
   const flow = useStore((s) => s.flow);
   const pub = useStore((s) => s.pub);
@@ -13,8 +13,9 @@ export function useJourney() {
   const editing = useStore((s) => s.editing);
   return useMemo(() => {
     const s = { ...useStore.getState(), flow, pub, assets, liveKeywords, editing };
-    const readiness = currentReadiness(s);
-    return { readiness, fs: flowStateFrom(s, readiness), stage: stageFrom(s, readiness), editable: canEdit(s), pub, flow };
+    const findings = currentFindings(s);
+    const fs = flowStateFrom(s);
+    return { findings, mustFix: mustFixOf(findings), checkedAt: checkedAt(s), fs, summary: summaryLine(fs), editable: canEdit(s), pub, draft: draftOf(s) };
   }, [flow, pub, assets, liveKeywords, editing]);
 }
 
@@ -27,19 +28,7 @@ export function ago(at: number | string, now = Date.now()): string {
   if (h < 24) return t('{{n}} h ago', { n: h });
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
-
-/** Saved scenarios run again in the background after every edit to the draft, so the panel can say how many still pass. */
-export function useBackgroundScenarios() {
-  const rev = useStore((s) => s.pub.rev);
-  const flow = useStore((s) => s.flow);
-  useEffect(() => {
-    const s = useStore.getState();
-    if (!s.pub.scenarios.length || !canEdit(s) || s.pub.scenarios.every((x) => x.result === 'not_run')) return;
-    const timer = setTimeout(async () => {
-      const now = useStore.getState();
-      const scenarios = await runScenarios(now.flow, now.assets, now.pub.scenarios, now.sampleContacts[0]);
-      if (useStore.getState().flow === now.flow) useStore.getState().setPub({ scenarios });
-    }, 900);
-    return () => clearTimeout(timer);
-  }, [rev, flow]);
-}
+/** "4:10 pm" */
+export const clockTime = (at: number | string) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?(am|pm)/i, (_, m) => ` ${m.toLowerCase()}`);
+/** "2 Dec 2026, 4:10 pm" */
+export const stamp = (at: number | string) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${clockTime(at)}`;

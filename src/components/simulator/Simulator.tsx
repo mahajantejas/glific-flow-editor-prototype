@@ -1,4 +1,5 @@
-// Preview that really runs the draft flow: trying needs no keyword and attaches nothing to the flow.
+// Preview draft really runs the draft, errors included; it needs no keyword and nothing reaches anyone else.
+// The same phone also shows what a tester sees when the test link is opened: the frozen test version.
 // Two skins (a WhatsApp-style phone and a web-chat widget) and two views (what the contact sees, and a log of what the flow does behind it).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from 'i18next';
@@ -81,25 +82,16 @@ function WebSkin({ name, children, footer }: { name: string; children: ReactNode
   );
 }
 
-/** What the open preview has covered so far. Read when it closes, to record that the draft was tried. */
-const progress = { ends: new Set<string>(), used: false, stale: false };
-
-/** Close the preview. If the draft was really tried, record it, with the paths that were covered. */
-export function endTry() {
-  const st = useStore.getState();
-  const run = st.tryRun;
-  if (run && progress.used && !progress.stale && st.pub.hasDraft) st.addTry({ kind: run.kind === 'whatsapp' ? 'whatsapp' : 'editor', pathKeys: [...progress.ends], language: st.lang === 'base' ? undefined : st.lang });
-  st.set({ tryRun: null });
-}
-
 type WebhookMode = NonNullable<Sim['webhook']>;
 
 export function Phone({ onClose }: { onClose?: () => void }) {
-  const flow = useStore((s) => s.flow);
+  const run = useStore((s) => s.tryRun);
+  const testVersion = useStore((s) => s.pub.testVersion);
+  const testing = run?.kind === 'test' && !!testVersion;
+  // Preview draft always runs the draft; the test link always runs the frozen test version
+  const flow = useStore((s) => (testing ? testVersion!.definition : s.flow));
   const assets = useStore((s) => s.assets);
   const select = useStore((s) => s.select);
-  const run = useStore((s) => s.tryRun);
-  const onWhatsApp = run?.kind === 'whatsapp';
   const contact = useStore((s) => s.sampleContacts.find((c) => c.id === s.previewContactId));
   const [webhook, setWebhook] = useState<WebhookMode>('real');
   // every run starts with a clean sample contact; a replay sends a saved conversation up to where it stopped
@@ -107,17 +99,15 @@ export function Phone({ onClose }: { onClose?: () => void }) {
   const [sim, setSim] = useState<Sim>(() => begin());
   const [text, setText] = useState('');
   const [stale, setStale] = useState(false);
-  const [skin, setSkin] = useState<Skin>(run?.kind === 'web' || (flow.channel === 'Web' && !onWhatsApp) ? 'web' : 'wa');
+  const [skin, setSkin] = useState<Skin>(flow.channel === 'Web' ? 'web' : 'wa');
   const [showLogs, setShowLogs] = useState(false);
   const logEnd = useRef<HTMLDivElement>(null);
   const startedWith = useRef(flow);
   const startedAs = useRef(contact);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (startedWith.current !== flow) { setStale(true); progress.stale = true; }
+    if (startedWith.current !== flow) setStale(true);
   }, [flow]);
-  useEffect(() => { progress.ends.clear(); progress.used = false; progress.stale = false; }, []);
-  useEffect(() => { if (sim.endKey) progress.ends.add(sim.endKey); if (sim.bubbles.some((b) => b.from === 'user') || (sim.ended && sim.bubbles.some((b) => b.from === 'bot'))) progress.used = true; }, [sim]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
     logEnd.current?.scrollIntoView({ block: 'end' });
@@ -126,9 +116,7 @@ export function Phone({ onClose }: { onClose?: () => void }) {
     else if (last?.nodeId) select(last.nodeId);
   }, [sim, showLogs, skin]); // eslint-disable-line
   const restart = (mode: WebhookMode = webhook) => {
-    if (startedWith.current !== flow) { progress.ends.clear(); progress.used = false; }
     startedWith.current = flow;
-    progress.stale = false;
     setStale(false);
     setSim(begin(mode));
   };
@@ -136,22 +124,21 @@ export function Phone({ onClose }: { onClose?: () => void }) {
   useEffect(() => { if (startedAs.current !== contact) { startedAs.current = contact; restart(); } }, [contact]); // eslint-disable-line
   useEffect(() => { if (run?.replay) restart(); }, [run?.replay]); // eslint-disable-line
   // answers given here become the sample values the picker shows
-  useEffect(() => { useStore.setState({ lastAnswers: sim.results }); }, [sim.results]);
+  useEffect(() => { if (!testing) useStore.setState({ lastAnswers: sim.results }); }, [sim.results]); // eslint-disable-line
   const waiting = nodeOf(flow, sim.at);
   const timed = waiting?.type === 'wait_for_time'; // paused at a timed wait: nothing to type, only to jump ahead
   const send = (msg: string) => {
     if (!msg.trim() || !sim.at || timed) return;
-    if (onWhatsApp && msg.trim().toUpperCase() === 'STOP TEST') return (onClose ?? endTry)();
     setSim(stepSim(flow, sim, assets, msg));
     setText('');
   };
   const canReply = !!sim.at && !timed;
   const hasWebhook = flow.nodes.some((n) => n.type === 'call_webhook');
   const name = 'Protsahan';
-  // the conversation, plus one quiet line wherever the flow chose a path or stopped
-  const intro: Bubble[] = onWhatsApp ? [{ from: 'bot', text: t('You are trying a draft of {{flow}}. Only you can see this. Send STOP TEST to leave.', { flow: flow.name }) }] : [];
-  const chat = [...intro, ...sim.bubbles].map((b, i) => [b, i] as const).filter(([b]) => b.from !== 'sys' || b.route || (b.warn && !b.soft));
-  const quiet = (b: Bubble, i: number, cls: string) => <div key={i} className={`mx-auto my-1 max-w-[92%] cursor-pointer text-center text-[10.5px] leading-snug italic ${b.warn ? 'font-medium text-[#92400e]' : cls}`} onClick={() => b.nodeId && select(b.nodeId, true)} data-testid={b.warn ? 'stop-line' : 'route-line'}>{b.text}</div>;
+  // the conversation, plus a line where a step could not run, saying why. Why each path was taken is in the logs, not here.
+  const intro: Bubble[] = testing ? [{ from: 'bot', text: t('Test version {{n}} of {{flow}}. Only testers see this.', { n: testVersion!.number, flow: flow.name }) }] : [];
+  const chat = [...intro, ...sim.bubbles].map((b, i) => [b, i] as const).filter(([b]) => b.from !== 'sys' || (b.warn && !b.soft));
+  const quiet = (b: Bubble, i: number, cls: string) => <div key={i} className={`mx-auto my-1 max-w-[92%] cursor-pointer text-center text-[10.5px] leading-snug italic ${b.warn ? 'font-medium text-[#92400e]' : cls}`} onClick={() => b.nodeId && select(b.nodeId, true)} data-testid="stop-line">{b.text}</div>;
   const tap = (o: string) => (o.startsWith('↗') ? undefined : send(o.startsWith('📍') ? '[location]' : o));
   const placeholder = sim.ended ? t('Flow ended') : timed ? t('Waiting…') : sim.at ? (skin === 'wa' ? t('Message') : t('Type a message…')) : t('Flow ended');
   const input = (cls: string) => <input className={cls} placeholder={placeholder} disabled={!canReply} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(text)} data-testid="phone-input" />;
@@ -217,7 +204,10 @@ export function Phone({ onClose }: { onClose?: () => void }) {
           return (
             <button key={i} disabled={!step} className={`mb-0.5 flex w-full items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-[11.5px] leading-snug ${step ? 'hover:bg-hover' : ''}`} onClick={() => step && select(step, true)} data-tip={step ? `${title(step)} #${step}` : undefined} data-testid="log-row">
               <Icon name={k.icon} size={12} color={k.c} className="mt-0.5 shrink-0" />
-              <span className={`line-clamp-2 min-w-0 break-words ${b.warn ? 'text-amber' : b.from === 'sys' ? 'text-mute' : 'text-ink/90'}`}>{k.t && <b style={{ color: k.c }}>{k.t}: </b>}{b.text}</span>
+              <span className="min-w-0">
+                {step && <span className="block text-[10px] font-medium text-mute">{title(step)}</span>}
+                <span className={`line-clamp-3 block break-words ${b.warn ? 'text-amber' : b.from === 'sys' ? 'text-mute' : 'text-ink/90'}`}>{k.t && <b style={{ color: k.c }}>{k.t}: </b>}{b.text}</span>
+              </span>
             </button>
           );
         })}
@@ -239,14 +229,14 @@ export function Phone({ onClose }: { onClose?: () => void }) {
       <div className="flex h-full w-[360px] shrink-0 flex-col border-l border-line bg-white" data-testid="phone">
         <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
           <Icon name="Play" size={14} />
-          <div className="min-w-0 flex-1 text-[13px] font-semibold">{onWhatsApp ? t('On my WhatsApp') : t('Trying this draft')} <span className="font-normal text-mute">{onWhatsApp ? t('· simulated phone') : t('· nothing reaches real contacts')}</span></div>
-          <button className={`ib !w-auto gap-1 px-1.5 text-[12px] ${showLogs ? '!bg-hover !text-brand' : ''}`} onClick={() => setShowLogs(!showLogs)} aria-pressed={showLogs} data-tip={showLogs ? undefined : t('See everything the flow does at each step')} data-testid="logs-toggle"><Icon name="ScrollText" size={13} />{showLogs ? t('Hide details') : t('Show details')}</button>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-semibold">{t('Preview')}<span className={`pill sm ${testing ? 'green' : 'grey'}`} data-testid="preview-label">{testing ? t('Test version {{n}}', { n: testVersion!.number }) : t('Draft')}</span></div>
+          <button className={`ib !w-auto gap-1 px-1.5 text-[12px] ${showLogs ? '!bg-hover !text-brand' : ''}`} onClick={() => setShowLogs(!showLogs)} aria-pressed={showLogs} data-tip={showLogs ? undefined : t('See which step ran and why each path was taken')} data-testid="logs-toggle"><Icon name="ScrollText" size={13} />{showLogs ? t('Hide logs') : t('Logs')}</button>
           <button className="ib !w-auto gap-1 px-1.5 text-[12px]" onClick={() => restart()} data-testid="phone-restart"><Icon name="RotateCcw" size={13} />{t('Start again')}</button>
-          {onClose && <button className="ib" onClick={onClose} aria-label={t('Finish trying')} data-testid="phone-close"><Icon name="X" size={14} /></button>}
+          {onClose && <button className="ib" onClick={onClose} aria-label={t('Close preview')} data-testid="phone-close"><Icon name="X" size={14} /></button>}
         </div>
-        {onWhatsApp && <div className="border-b border-line bg-hover px-3 py-1.5 text-[11.5px] text-ink/80">{t('The editor follows along: the step the conversation is at is highlighted on the canvas.')}</div>}
+        <div className="border-b border-line bg-hover px-3 py-1.5 text-[11.5px] text-ink/80" data-testid="preview-note">{testing ? t('What a tester sees after opening the test link. Simulated here; nothing is sent.') : t('This runs your draft as it is, errors included. Nothing reaches real contacts.')}</div>
         <PreviewAs className="border-b border-line px-3 py-1.5" />
-        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5"><span className="shrink-0 text-[11.5px] text-mute">{t('Show it on')}</span><Tabs value={skin} onChange={setSkin} testid="skin" options={[['wa', 'MessageCircle', t('WhatsApp')], ['web', 'Globe', t('Web chat')]]} /></div>
+        {!testing && <div className="flex items-center gap-2 border-b border-line px-3 py-1.5"><span className="shrink-0 text-[11.5px] text-mute">{t('Show it on')}</span><Tabs value={skin} onChange={setSkin} testid="skin" options={[['wa', 'MessageCircle', t('WhatsApp')], ['web', 'Globe', t('Web chat')]]} /></div>}
         {hasWebhook && (
           <label className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-[11.5px] text-mute">{t('Webhook steps')}
             <select className="fld !w-auto flex-1 !py-1 text-[12px]" value={webhook} onChange={(e) => { const m = e.target.value as WebhookMode; setWebhook(m); restart(m); }} data-testid="webhook-mode">
@@ -256,7 +246,7 @@ export function Phone({ onClose }: { onClose?: () => void }) {
         )}
         {stale && (
           <button className="bg-amber/10 px-3 py-1.5 text-left text-[12px] text-[#92400e]" onClick={() => restart()} data-testid="phone-stale">
-            {t('The draft changed. Start again to try the latest.')}
+            {t('The draft changed. Start again to preview the latest.')}
           </button>
         )}
         <div className="min-h-0 flex-1 bg-[#e9ece8] p-3" data-testid="live">

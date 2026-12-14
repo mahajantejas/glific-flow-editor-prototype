@@ -76,7 +76,9 @@ export type ReviewItem = { text: string; nodeId: string };
 export type ChatCard =
   | { kind: 'drafts'; drafts: MessageDraft[] }
   | { kind: 'review'; review: ReviewItem[] }
-  | { kind: 'explain'; lines: string[] };
+  | { kind: 'explain'; lines: string[] }
+  /** An AI test in progress or finished: its scenarios, their results and the suggestions. `stage` 1 drafting, 2 running, 3 summing up, 4 done. */
+  | { kind: 'ai_test'; stage: 1 | 2 | 3 | 4; scenarios: { name: string; result: 'pass' | 'fail' | 'not_run'; failedStepId?: string; reason?: string }[]; suggestions: { title: string; why: string; stepId: string }[] };
 /** What the flow assistant sends back for one request. */
 export type AssistantReply = {
   text: string;
@@ -86,8 +88,8 @@ export type AssistantReply = {
   opsLabel?: string;
   /** Step to select once the changes are applied. */
   focusNodeId?: string;
-  /** Open the readiness panel, which lists what the checks found. */
-  openReadiness?: boolean;
+  /** Open Review, which lists what the checks found. */
+  openReview?: boolean;
   /** The assistant wants every missing text translated into this language, and the editor switched to it. */
   translateTo?: string;
 };
@@ -96,7 +98,7 @@ export type StepContext = { id: string; type: string; config: Record<string, any
 export type StepQuestion = { kind: 'out' | 'tips' | 'example' | 'write' } | { text: string };
 export type StepAnswer = { text: string; write?: boolean };
 export type FixProposal = { ops: AiOp[]; label: string; text: string };
-export type SampleFlowId = 'enrolment' | 'enrolment-ready' | 'enrolment-pending' | 'registration' | 'large-survey' | 'empty';
+export type SampleFlowId = 'enrolment' | 'enrolment-ready' | 'web-clinic' | 'registration' | 'large-survey' | 'empty';
 
 /* ---------- Glific flow JSON: the format flows are stored and exchanged in ---------- */
 export type GlificExit = { uuid: string; destination_uuid: string | null };
@@ -123,4 +125,3 @@ export type GlificDefinition = {
 /** A flow file as Glific exports it. */
 export type GlificFlowFile = { flows: { definition: GlificDefinition; keywords: string[] }[] };
 /** What making a flow live answers with. Glific returns one entry per problem it found. */
-export type PublishResult = { success: boolean; errors: { message: string; category?: string; blocking?: boolean; nodeUuid?: string }[] };

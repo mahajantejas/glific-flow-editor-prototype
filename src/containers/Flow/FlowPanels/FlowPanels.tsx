@@ -4,7 +4,7 @@ import { t } from 'i18next';
 import { flowsIn, fromGlific } from '../../../services/GlificFlowJson';
 import { flowFile } from '../../../services/FlowSync';
 import { autoTranslate } from '../FlowAssistant/FlowAssistant';
-import { KeywordInput } from '../Publish/GoLive';
+import { KeywordInput } from '../Publish/PublishSheets';
 import { translatables } from '../NodeEditor/NodeEditor';
 import { canEdit, freshJourney, useStore } from '../../../store/FlowStore';
 import { Button, Check, Chip, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
@@ -40,12 +40,11 @@ export function FlowSettings({ onClose }: { onClose: () => void }) {
   const { commit, setPub } = useStore.getState();
   const set = (p: any) => commit('Edited flow settings', (f) => void Object.assign(f, p));
   const tog = (k: string, v: boolean) => commit('Edited flow settings', (f) => void (f.settings[k] = v));
-  // the answers given on the go-live sheet, kept in step with the flow's own settings so they export with it
+  // the answers given at the first live publish, kept in step with the flow's own settings so they export with it
   const behave = (v: NonNullable<typeof pub.settings>) => { setPub({ settings: v }); commit('Edited flow settings', (f) => { f.settings.ignoreKeywords = v.onOtherKeyword === 'ignore'; f.settings.background = v.runInBackground; }); };
-  const live = pub.status === 'live' || pub.status === 'off';
   return (
     <Dialog open onClose={onClose} title={t('Flow settings')} footer={<Button onPress={onClose}>{t('Done')}</Button>}>
-      {!editable && <div className="mb-2 rounded-lg bg-[#fdf3e3] px-2.5 py-1.5 text-[12.5px] text-[#92400e]" role="status">{t('This is the live flow. Choose “Make changes” to edit its settings in a draft.')}</div>}
+      {!editable && <div className="mb-2 rounded-lg bg-[#fdf3e3] px-2.5 py-1.5 text-[12.5px] text-[#92400e]" role="status">{t('You are viewing version {{n}}. Go back to the draft to change settings.', { n: pub.viewing })}</div>}
       <fieldset disabled={!editable} className="contents">
         <Row label={t('Channel')} help={t('A flow stays on the channel it was created for')}><Sel value={flow.channel} onChange={() => {}} options={['WhatsApp', 'Web']} disabled /></Row>
         <Row label={t('Name *')}><input className="fld" value={flow.name} onChange={(e) => set({ name: e.target.value })} /></Row>
@@ -56,13 +55,13 @@ export function FlowSettings({ onClose }: { onClose: () => void }) {
             <Row label={t('If someone types another keyword while in this flow')}><Sel value={pub.settings.onOtherKeyword} onChange={(v) => behave({ ...pub.settings!, onOtherKeyword: v as 'switch' | 'ignore' })} options={[{ id: 'switch', label: t('Switch to that flow') }, { id: 'ignore', label: t('Ignore it and stay here') }]} /></Row>
             <Row help={t("The flow runs without interrupting the contact's current conversation.")}><Check checked={pub.settings.runInBackground} onChange={(v) => behave({ ...pub.settings!, runInBackground: v })}>{t('Run this flow in the background')}</Check></Row>
           </>
-        ) : <div className="hlp">{t('How the flow behaves when someone sends another keyword is asked once, when the flow goes live.')}</div>}
+        ) : <div className="hlp">{t('How the flow behaves when someone sends another keyword is asked once, the first time it is published as the live version.')}</div>}
         <div className="grid grid-cols-2 gap-x-3">
           <Row><Check checked={flow.settings.pinned} onChange={(v) => tog('pinned', v)}>{t('Is pinned?')}</Check></Row>
           <Row help={t('Bypass validation for results fetched dynamically via the resumeFlow API.')}><Check checked={flow.settings.skipValidation} onChange={(v) => tog('skipValidation', v)}>{t('Skip Validation')}</Check></Row>
         </div>
       </fieldset>
-      {live && <div className="hlp">{t('To stop people starting this flow, use “Turn off” in the flow menu.')}</div>}
+      {pub.liveVersion && <div className="hlp">{t('These are the draft’s settings. End users get them when the draft is published as the live version.')}</div>}
     </Dialog>
   );
 }
@@ -98,7 +97,7 @@ export function TranslateDialog({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
-      <div className="hlp">{t('“Review on the flow” switches the flow to that language: open any step to check or edit its translation. Missing translations are listed in the readiness panel.')}</div>
+      <div className="hlp">{t('“Review on the flow” switches the flow to that language: open any step to check or edit its translation. Missing translations are listed in Review.')}</div>
       <div className="mt-3 mb-1 text-[12.5px] font-semibold">{t('Work in a spreadsheet instead')}</div>
       <div className="flex flex-wrap gap-1.5">
         {([['Download', t('Export translations (CSV)')], ['Sparkles', t('Export with auto translate (CSV)')], ['Upload', t('Import translations (CSV)')]] as const).map(([icon, label]) => (
@@ -142,7 +141,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const go = () => {
     const { flow, assets: a, report: r } = result;
     useStore.setState((s) => ({ flow, assets: { ...s.assets, ...a }, past: [], future: [], revisions: [], selectedId: null, editing: null, pub: freshJourney(), highlight: null, lang: 'base', side: 'assistant', focusTick: s.focusTick + 1,
-      chat: [{ id: 'imp' + Date.now(), from: 'ai', text: `${t('Imported “{{name}}”: {{nodes}} Glific nodes became {{steps}} steps.', { name: r.name, nodes: r.glificNodes, steps: r.steps })}${r.languages.length ? ` ${t('Translations loaded: {{languages}}.', { languages: r.languages.join(', ') })}` : ''}${r.notes.length ? `\n\n${t('What changed on the way in:')}\n${r.notes.map((n: string) => `• ${n}`).join('\n')}` : ` ${t('Everything mapped one to one.')}`}\n\n${t('Positions come from the original flow. Use “Tidy up” if steps overlap, and open the readiness panel to see what needs fixing before it goes live.')}` }] }));
+      chat: [{ id: 'imp' + Date.now(), from: 'ai', text: `${t('Imported “{{name}}”: {{nodes}} Glific nodes became {{steps}} steps.', { name: r.name, nodes: r.glificNodes, steps: r.steps })}${r.languages.length ? ` ${t('Translations loaded: {{languages}}.', { languages: r.languages.join(', ') })}` : ''}${r.notes.length ? `\n\n${t('What changed on the way in:')}\n${r.notes.map((n: string) => `• ${n}`).join('\n')}` : ` ${t('Everything mapped one to one.')}`}\n\n${t('Positions come from the original flow. Use “Tidy up” if steps overlap, and open Review to see what needs fixing before publishing.')}` }] }));
     onClose();
   };
   const r = result?.report;

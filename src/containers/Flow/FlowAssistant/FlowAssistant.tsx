@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from 'i18next';
 import { askFlowAssistant, askStepAssistant, draftMessages, suggestFix, translateTexts } from '../../../api';
-import type { AssistantReply, StepContext } from '../../../api/types';
+import type { AssistantReply, ChatCard, StepContext } from '../../../api/types';
 import { staleKeys, translatables } from '../../../common/FlowEngine';
 import { rememberSource, useStore } from '../../../store/FlowStore';
 import { DEFS } from '../../../common/StepRegistry';
@@ -42,7 +42,7 @@ async function applyReply(r: AssistantReply) {
     st.set({ lang: r.translateTo });
   }
   st.say({ from: 'ai', text: r.text, card: r.card });
-  if (r.openReadiness) st.set({ side: 'readiness' });
+  if (r.openReview) st.set({ side: 'review' });
   if (r.focusNodeId) st.select(r.focusNodeId, true);
 }
 
@@ -90,6 +90,45 @@ export function ask(text: string) {
   void askFlowAssistant(text, { flow: st.flow, lang: st.lang, assets: st.assets }).then(applyReply);
 }
 
+/** An AI test, as it runs and when it is done: three steps, the scenarios with their results, and the suggestions. The AI reports; the user edits. */
+function AiTestCard({ card }: { card: Extract<ChatCard, { kind: 'ai_test' }> }) {
+  const show = (stepId?: string) => { if (!stepId) return; const st = useStore.getState(); if (st.pub.viewing != null) st.view(null); useStore.getState().set({ editing: { id: stepId } }); useStore.getState().select(stepId, true); };
+  const steps = [t('Read the flow and draft test scenarios'), t('Run the scenarios against the draft'), t('Summary and suggestions')];
+  const passed = card.scenarios.filter((s) => s.result === 'pass').length;
+  return (
+    <div className="mt-2" data-testid="ai-test-card">
+      <ol className="mb-2" data-testid="ai-test-steps">
+        {steps.map((label, i) => {
+          const state = card.stage > i + 1 ? 'done' : card.stage === i + 1 ? 'now' : 'next';
+          return <li key={i} className={`flex min-h-7 items-center gap-1.5 text-[12.5px] ${state === 'next' ? 'text-mute' : ''}`}><Icon name={state === 'done' ? 'CircleCheck' : state === 'now' ? 'LoaderCircle' : 'Circle'} size={14} color={state === 'done' ? '#0c7742' : undefined} className={state === 'now' ? 'spin shrink-0' : 'shrink-0'} /><span>{i + 1}. {label}</span><span className="sr-only">{state === 'done' ? t('done') : state === 'now' ? t('in progress') : t('not started')}</span></li>;
+        })}
+      </ol>
+      {card.scenarios.length > 0 && (
+        <div className="mb-2" data-testid="ai-test-scenarios">
+          <div className="mb-1 text-[11.5px] font-semibold">{card.stage > 2 ? t('Results: {{p}} of {{n}} scenarios ran to the end', { p: passed, n: card.scenarios.length }) : t('Test scenarios')}</div>
+          {card.scenarios.map((s, i) => (
+            <button key={i} className="mb-1 flex min-h-9 w-full items-start gap-1.5 rounded-lg px-1 py-1 text-left text-[12.5px] hover:bg-hover" disabled={!s.failedStepId} onClick={() => show(s.failedStepId)} data-testid={`scenario-${s.result}`}>
+              <Icon name={s.result === 'pass' ? 'CircleCheck' : s.result === 'fail' ? 'CircleX' : 'Circle'} size={13} color={s.result === 'pass' ? '#0c7742' : s.result === 'fail' ? '#b42318' : undefined} className="mt-0.5 shrink-0" />
+              <span>{s.name}{s.result !== 'not_run' && <span className="block text-[11.5px] text-mute">{s.result === 'pass' ? t('Ran to the end') : t('Stopped early: {{reason}}', { reason: s.reason || t('a step could not run') })}</span>}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {card.stage === 4 && (
+        <div data-testid="ai-test-suggestions">
+          <div className="mb-1 text-[11.5px] font-semibold">{t('Suggestions')}</div>
+          {card.suggestions.map((s, i) => (
+            <button key={i} className="mb-1 flex min-h-9 w-full items-start gap-1.5 rounded-lg px-1 py-1 text-left text-[12.5px] hover:bg-hover" onClick={() => show(s.stepId)} data-testid="ai-suggestion">
+              <Icon name="Lightbulb" size={13} className="mt-0.5 shrink-0 text-amber" /><span><span className="font-medium">{s.title}</span><span className="block text-[11.5px] text-mute">{s.why}</span></span>
+            </button>
+          ))}
+          <p className="hlp">{t('Nothing has been changed. Select a suggestion to open its step and edit it yourself, or ask here for help.')}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const CHIPS: [string, string, string][] = [
   ['Hammer', t('Build the next part of this flow'), 'Build the next part of this flow'],
   ['ShieldCheck', t('Check this flow for problems'), 'Check this flow for problems'],
@@ -121,11 +160,11 @@ export function Assistant() {
     <div className="flex h-full w-[330px] shrink-0 flex-col border-l border-line bg-white" data-testid="assistant">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <Icon name="Sparkles" size={15} color="#119656" />
-        <div className="min-w-0 flex-1 text-[13px] font-semibold">{t('Assistant')} <span className="font-normal text-mute">{t('· scripted demo')}</span>{editing && <div className="truncate font-mono text-[10.5px] font-normal text-mute">{t('Context: {{title}} · {{id}}', { title: DEFS[editing.type].title, id: editing.id })}</div>}</div>
-        <button className="ib" onClick={() => set({ side: null })} aria-label={t('Close assistant')}><Icon name="X" size={14} /></button>
+        <div className="min-w-0 flex-1 text-[13px] font-semibold">{t('Glific AI')} <span className="font-normal text-mute">{t('· scripted demo')}</span>{editing && <div className="truncate font-mono text-[10.5px] font-normal text-mute">{t('Context: {{title}} · {{id}}', { title: DEFS[editing.type].title, id: editing.id })}</div>}</div>
+        <button className="ib" onClick={() => set({ side: null })} aria-label={t('Close Glific AI')}><Icon name="X" size={14} /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3">
-        {chat.length === 0 && <div className="mb-3 text-[13px] text-ink/80">{t('I can build and change this flow, check it before it goes live, and explain it to a teammate. You stay in control: I show every change on the flow and you keep or discard it.')}</div>}
+        {chat.length === 0 && <div className="mb-3 text-[13px] text-ink/80">{t('I can build and change this flow, test it before you publish, and explain it to a teammate. You stay in control: I show every change on the flow and you keep or discard it.')}</div>}
         {chat.map((m) => (
           <div key={m.id} className={`pop mb-2.5 ${m.from === 'user' ? 'ml-8' : ''}`}>
             <div className={`rounded-xl px-2.5 py-1.5 text-[13px] leading-snug ${m.from === 'user' ? 'bg-hover' : 'border border-line'}`}>
@@ -148,6 +187,7 @@ export function Assistant() {
                   ))}
                 </div>
               )}
+              {m.card?.kind === 'ai_test' && <AiTestCard card={m.card} />}
               {m.card?.kind === 'explain' && <pre className="mt-1.5 overflow-auto rounded-lg bg-page p-2 font-sans text-[12px] leading-relaxed whitespace-pre-wrap">{m.card.lines.join('\n')}</pre>}
             </div>
           </div>
