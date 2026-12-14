@@ -53,13 +53,14 @@ export function TemplateManager({ current, start, onPick, onClose }: { current?:
   const lib = LIBRARY.filter((t) => !libType || typeOf(t) === libType);
   useEffect(() => { document.body.classList.add('tpl-open'); return () => document.body.classList.remove('tpl-open'); }, []);
   const copy = (t: Template, asCategory?: TplCategory) => setView({ kind: 'wizard', mode: 'copy', from: t, t: blankTemplate({ ...structuredClone(t), name: copyName(t.name, names), category: asCategory || t.category, status: 'Pending', reason: undefined, reasonPart: undefined, langs: [], categoryChange: undefined, history: undefined, submittedAt: undefined, decidedAt: undefined }) });
+  const use = (n: string) => { onPick(n); onClose(); };
   const title = view.kind === 'wizard' ? (view.mode === 'fix' ? i18next.t('Edit {{name}}', { name: view.t.name }) : i18next.t('New template')) : view.kind === 'lang' ? (view.lang ? i18next.t('{{name}} in {{language}}', { name: view.name, language: view.lang }) : i18next.t('Add a language to {{name}}', { name: view.name })) : i18next.t('HSM templates');
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#04140c]/30 p-8" style={{ visibility: 'visible' }} data-testid="tpl-manager">
       <div className="pop flex h-full max-h-[860px] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" role="dialog" aria-label={i18next.t('Templates')}>
         <div className="flex items-center gap-3 border-b border-line px-5 py-3">
           <Icon name="FileText" size={18} color="#119656" />
-          <div className="flex-1"><div className="text-[16px] font-semibold" data-testid="tpl-title">{title}</div><div className="text-[12px] text-mute">{i18next.t('Pre-approved messages you can send when the contact has not written in the last 24 hours.')}</div></div>
+          <div className="flex-1"><div className="text-[16px] font-semibold" data-testid="tpl-title">{title}</div><div className="text-[12px] text-mute">{view.kind === 'list' ? i18next.t('Choose the template this message sends, or apply for a new one. Templates are pre-approved messages for when the contact has not written in the last 24 hours.') : i18next.t('Pre-approved messages you can send when the contact has not written in the last 24 hours.')}</div></div>
           <button className="flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[12.5px] font-medium hover:bg-hover" onClick={onClose} aria-label={i18next.t('Back to the step')} data-testid="tpl-back"><Icon name="ArrowLeft" size={13} />{i18next.t('Back to the step')}</button>
         </div>
         {view.kind === 'wizard' ? (
@@ -90,12 +91,17 @@ export function TemplateManager({ current, start, onPick, onClose }: { current?:
                     {list.map((t) => {
                       const why = attentionOf(t);
                       return (
-                        <button key={t.name} className={`mb-1.5 block w-full rounded-xl border p-2.5 text-left ${sel === t.name ? 'border-brand bg-hover' : 'border-line hover:bg-page'} ${t.status === 'Deleted' ? 'opacity-60' : ''}`} onClick={() => setSel(t.name)} data-testid={`tpl-row-${t.name}`}>
-                          <div className="flex items-center gap-2"><span className="truncate font-mono text-[13px] font-semibold">{t.name}</span><CategoryChip t={t} /><span className="flex-1" /><StatusChip s={t.status} /></div>
+                        <div key={t.name} role="button" tabIndex={0} className={`mb-1.5 block w-full cursor-pointer rounded-xl border p-2.5 text-left ${sel === t.name ? 'border-brand bg-hover' : 'border-line hover:bg-page'} ${t.status === 'Deleted' ? 'opacity-60' : ''}`} onClick={() => setSel(t.name)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setSel(t.name); }} data-testid={`tpl-row-${t.name}`}>
+                          <div className="flex items-center gap-2">
+                            <span className="truncate font-mono text-[13px] font-semibold">{t.name}</span><CategoryChip t={t} /><span className="flex-1" /><StatusChip s={t.status} />
+                            {t.name === current
+                              ? <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-brand px-2.5 py-1 text-[12px] font-semibold text-white" data-testid="tpl-row-current"><Icon name="Check" size={12} color="#fff" />{i18next.t('In this message')}</span>
+                              : (t.status === 'Approved' || t.status === 'Pending') && <button className="shrink-0 rounded-lg border border-brand bg-white px-2.5 py-1 text-[12px] font-semibold text-brand hover:bg-brand hover:text-white" onClick={(e) => { e.stopPropagation(); use(t.name); }} title={t.status === 'Pending' ? i18next.t('It is delivered once WhatsApp approves it.') : undefined} data-testid={`tpl-row-use-${t.name}`}>{i18next.t('Use this')}</button>}
+                          </div>
                           <div className="mt-0.5 line-clamp-1 text-[12.5px] text-ink/80">{t.body}</div>
                           <div className="mt-1 flex flex-wrap items-center gap-1 text-[10.5px] text-mute">{[t.language, ...t.langs.map((l) => `${l.lang}${l.status !== 'Approved' ? ` (${l.status.toLowerCase()})` : ''}`)].map((l) => <span key={l} className="rounded-full border border-line px-1.5">{l}</span>)}{kindsOf(t).map((k) => <span key={k} className="rounded-full bg-page px-1.5">{k}</span>)}</div>
                           {why && <div className="mt-1 flex items-center gap-1 text-[11.5px] font-medium text-[#b45309]" data-testid="tpl-row-attention"><Icon name="TriangleAlert" size={11} />{why}</div>}
-                        </button>
+                        </div>
                       );
                     })}
                     {!list.length && <div className="p-6 text-center text-[13px] text-mute">{i18next.t('No templates match.')}</div>}
@@ -121,7 +127,7 @@ export function TemplateManager({ current, start, onPick, onClose }: { current?:
               )}
             </div>
             {tab === 'mine' && sel && (
-              <TemplateDetail key={sel} name={sel} onUse={(n) => { onPick(n); onClose(); }}
+              <TemplateDetail key={sel} name={sel} current={sel === current} onUse={use}
                 onFix={(t) => setView({ kind: 'wizard', t: structuredClone(t), mode: 'fix', from: t })}
                 onCopy={copy}
                 onLanguage={(lang, preset) => setView({ kind: 'lang', name: sel, lang, preset })} />

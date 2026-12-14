@@ -19,8 +19,10 @@ const Proto = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
-export function TemplateDetail({ name, onUse, onFix, onCopy, onLanguage }: {
+export function TemplateDetail({ name, current, onUse, onFix, onCopy, onLanguage }: {
   name: string;
+  /** The step already sends this template. */
+  current?: boolean;
   onUse: (n: string) => void;
   /** Edit a rejected or failed template and submit it again. */
   onFix: (t: Template) => void;
@@ -56,7 +58,15 @@ export function TemplateDetail({ name, onUse, onFix, onCopy, onLanguage }: {
   const keepCategory = () => { upd((x) => { x.history = logged(x, i18next.t('Kept as {{category}}', { category: x.category })); x.categoryChange = { ...x.categoryChange!, accepted: true }; }); void saveTemplate({ name, category: t.category }); };
   return (
     <div className="w-[400px] shrink-0 overflow-auto border-l border-line bg-page p-4" data-testid="tpl-detail">
-      <div className="flex items-center gap-2"><div className="min-w-0 flex-1 truncate font-mono text-[14px] font-semibold">{t.name}</div><StatusChip s={t.status} /></div>
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-2 border-b border-line bg-page px-4 pt-4 pb-2.5" data-testid="tpl-detail-head">
+        <div className="flex items-center gap-2"><div className="min-w-0 flex-1 truncate font-mono text-[14px] font-semibold">{t.name}</div><StatusChip s={t.status} /></div>
+        <div className="mt-2">
+          {current ? <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-brand" data-testid="tpl-current"><Icon name="CircleCheck" size={14} />{i18next.t('This message sends this template')}</div>
+            : t.status === 'Approved' ? <Button fullWidth onPress={() => onUse(t.name)} data-testid="tpl-use"><Icon name="Check" size={14} />{i18next.t('Use this template in the message')}</Button>
+            : t.status === 'Pending' ? <><Button fullWidth variant="outline" onPress={() => onUse(t.name)} data-testid="tpl-use">{i18next.t('Use this template in the message')}</Button><div className="hlp">{i18next.t('It is delivered once WhatsApp approves it.')}</div></>
+            : <div className="text-[12.5px] text-mute" data-testid="tpl-cannot-use">{t.status === 'Deleted' ? i18next.t('Deleted templates cannot be used.') : i18next.t('Cannot be used until it is fixed and approved.')}</div>}
+        </div>
+      </div>
       <div className="mt-1 mb-3 flex flex-wrap items-center gap-1.5 text-[12px] text-mute">
         <CategoryChip t={t} /><span>{t.language}{t.langs.length ? ` ${i18next.t('+ {{n}} more', { n: t.langs.length })}` : ''}</span>
         {usedIn > 0 && <span className="rounded-full border border-line bg-white px-1.5">{i18next.t('Used in {{flow}}', { flow: flowName })}</span>}
@@ -108,9 +118,7 @@ export function TemplateDetail({ name, onUse, onFix, onCopy, onLanguage }: {
       <TplPreview t={inLang(t, shown)} lang={shown ? shown.lang : t.language} />
 
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {t.status === 'Approved' && <Button size="sm" onPress={() => onUse(t.name)} data-testid="tpl-use">{i18next.t('Use in this message')}</Button>}
         {(t.status === 'Rejected' || t.status === 'Failed') && <Button size="sm" onPress={() => onFix(t)} data-testid="tpl-fix">{t.status === 'Failed' ? i18next.t('Submit again') : i18next.t('Edit and resubmit')}</Button>}
-        {t.status === 'Pending' && <Button size="sm" variant="outline" onPress={() => onUse(t.name)}>{i18next.t('Use anyway (sends after approval)')}</Button>}
         {t.status !== 'Failed' && <Button size="sm" variant="outline" onPress={() => onCopy(t)} data-testid="tpl-copy">{t.status === 'Approved' ? i18next.t('Change it (as a new template)') : i18next.t('Copy as a new template')}</Button>}
         {t.status !== 'Deleted' && confirming !== 'delete' && <Button size="sm" variant="danger-soft" onPress={() => setConfirming('delete')} data-testid="tpl-delete">{i18next.t('Delete')}</Button>}
       </div>
