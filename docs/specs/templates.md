@@ -15,6 +15,12 @@ the application form, `TemplateDetail` status and next steps, `LanguageEditor` o
   resubmit** right there; a pending one has **See where it stands**; one whose category WhatsApp changed
   says so and links to the options.
 
+## Choosing a template
+- Every approved or pending row in the list has a **Use this** button; one click puts it in the message
+  and returns to the step. The template the step already sends is marked "In this message".
+- The detail panel keeps the template's name and **Use this template in the message** pinned at the top
+  however far it is scrolled. A template that cannot be used says why in the same place.
+
 ## Journey 1: apply, then know the status and the category
 - **Apply.** Name, language, category, content, and "What can the contact do with it?" (see Kinds).
   Problems are listed as you type and the button stays off until they are gone.
