@@ -4,7 +4,7 @@
 // Spec: docs/specs/publish-journey.md.
 import { t } from 'i18next';
 import type { Assets, SampleContact } from '../api/types';
-import { newSim, reachable, stepSim, translatables, waitMinutes, type Sim } from './FlowEngine';
+import { inFlowFile, newSim, reachable, stepSim, translatables, waitMinutes, type Sim } from './FlowEngine';
 import { clone, type Flow, type FlowNode } from './FlowModel';
 import { buildCatalogue, noSamples, referencesInNode, resolveReference } from './SavedInfo';
 import { DEFS, isRouter, OPERATORS, type Rule } from './StepRegistry';
@@ -213,9 +213,7 @@ export function checkFlow(source: Flow, env: CheckEnv): Finding[] {
 
   // translations
   for (const lang of Object.keys(flow.i18n).filter((l) => Object.keys(flow.i18n[l] || {}).length)) {
-    // Buttons, headers and list rows of an interactive message are translated with the interactive message in Glific, not in the flow file, so they are not counted here.
-    const inFlow = (key: string) => !/\.(btn|header|footer|listTitle|sec|row|rowd)(\.|$)/.test(key);
-    const lacking = nodes.filter((n) => translatables(n).some((x) => inFlow(x.key) && !flow.i18n[lang][x.key]));
+    const lacking = nodes.filter((n) => translatables(n).some((x) => inFlowFile(x.key) && !flow.i18n[lang][x.key]));
     for (const n of lacking) add({ code: 'translation_missing', level: 'worth_a_look', key: `translation_missing:${lang}`, stepId: n.id, line: stepLabel(n), title: '', why: t('People who chose {{language}} would get this part in the default language.', { language: lang }) });
     const f = byKey.get(`translation_missing:${lang}`);
     if (f) f.title = f.stepIds.length === 1 ? t('{{language}} is missing for 1 message', { language: lang }) : t('{{language}} is missing for {{n}} messages', { language: lang, n: f.stepIds.length });

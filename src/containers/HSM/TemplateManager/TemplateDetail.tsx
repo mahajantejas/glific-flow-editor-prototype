@@ -4,7 +4,7 @@ import i18next from 'i18next';
 import { useStore } from '../../../store/FlowStore';
 import { deleteTemplate, saveTemplate, syncTemplates } from '../../../api';
 import type { Template } from '../../../api/types';
-import { historyOf, inLang, logged } from '../../../common/Templates';
+import { inLang, logged } from '../../../common/Templates';
 import { templateDecided, templateRecategorised } from '../../../services/Journey';
 import { Button, Icon } from '../../../components/UI/UI';
 import { CATEGORY, CategoryChip, STATUS, StatusChip, TplPreview } from './TplPreview';
@@ -39,14 +39,12 @@ export function TemplateDetail({ name, current, onUse, onFix, onCopy, onLanguage
   const [view, setView] = useState('');
   const [confirming, setConfirming] = useState<'delete' | `lang:${string}` | ''>('');
   const [checked, setChecked] = useState(0);
-  const [showHistory, setShowHistory] = useState(false);
   if (!t) return null;
   const upd = (fn: (x: Template) => void) => mut((a) => fn(a.templates.find((x) => x.name === name)!));
   const st = STATUS[t.status];
   const free = LANGS.filter((l) => l !== t.language && !t.langs.some((x) => x.lang === l));
   const shown = t.langs.find((l) => l.lang === view);
   const moved = t.categoryChange;
-  const history = historyOf(t);
   const steps: [string, boolean, string][] = [
     [i18next.t('Submitted'), !!t.submittedAt && t.status !== 'Failed', time(t.submittedAt)],
     [i18next.t('In review by WhatsApp'), ['Approved', 'Rejected', 'Deleted', 'Pending'].includes(t.status), t.status === 'Pending' ? i18next.t('now') : ''],
@@ -100,7 +98,7 @@ export function TemplateDetail({ name, current, onUse, onFix, onCopy, onLanguage
       )}
       {moved?.accepted && <div className="mb-3 text-[12px] text-mute" data-testid="tpl-category-kept">{i18next.t('Submitted as {{from}}; WhatsApp changed it to {{to}} on {{date}}.', { from: moved.from, to: t.category, date: time(moved.at) })} <button className="font-medium text-brand" onClick={() => onCopy(t, moved.from)}>{i18next.t('Make a {{category}} version', { category: moved.from })}</button></div>}
 
-      <div className="mb-1 flex items-center text-[11px]">
+      <div className="mb-3 flex items-center text-[11px]">
         {steps.map(([label, done, when], i) => (
           <div key={label} className="flex flex-1 items-center">
             <div className="text-center"><div className={`mx-auto flex h-5 w-5 items-center justify-center rounded-full text-white ${done ? '' : 'bg-line'}`} style={{ background: done ? (i === 2 ? st.c : '#119656') : undefined }}><Icon name={done ? 'Check' : 'Circle'} size={11} color="#fff" /></div><div className={done ? 'font-medium' : 'text-mute'}>{label}</div><div className="text-[10px] text-mute">{when || ' '}</div></div>
@@ -108,12 +106,6 @@ export function TemplateDetail({ name, current, onUse, onFix, onCopy, onLanguage
           </div>
         ))}
       </div>
-      {history.length > 0 && (
-        <div className="mb-3">
-          <button className="flex items-center gap-1 text-[12px] font-medium text-brand" onClick={() => setShowHistory(!showHistory)} data-testid="tpl-history-toggle"><Icon name={showHistory ? 'ChevronDown' : 'ChevronRight'} size={12} />{i18next.t('History ({{n}})', { n: history.length })}</button>
-          {showHistory && <ul className="mt-1 border-l-2 border-line pl-2.5 text-[12px]" data-testid="tpl-history">{history.map((h, i) => <li key={i} className="mb-0.5"><span className="text-mute">{time(h.at)}</span> · {h.text}</li>)}</ul>}
-        </div>
-      )}
 
       <TplPreview t={inLang(t, shown)} lang={shown ? shown.lang : t.language} />
 

@@ -46,6 +46,13 @@ design question.
 | 39 | The AI test only lists suggestions, in the Glific AI panel. No apply buttons, no "Fix all with AI". | This iteration the AI never changes the flow. |
 | 40 | Going back makes the earlier version live again under its own number. | "Version 3 is live" is easier to follow than a version 6 that is a copy of 3. |
 | 41 | Removed with the old journey: turning a live flow off, going live automatically when a template is approved, discarding a draft. | Out of scope for this iteration; a person presses publish. |
+| 42 | A new template starts in the library; writing from scratch and drafting with AI are the two ways out of it. The library filters by kind, use case and language. | Most templates people need already exist in a form WhatsApp approves. Starting from a blank form was the slow path (team feedback on the HSM journeys). |
+| 43 | The application does not ask whether WhatsApp may change the category. It says that it can. | WhatsApp does this by default; a checkbox suggested a choice that is not really there. |
+| 44 | Choices with a long explanation (category, kind of button) are one-line buttons with the explanation in a hover bubble. | The cards with full text pushed the message itself off the first screen. |
+| 45 | WhatsApp's media header is called "Attachment". The text header is a "title line" offered only when there is no attachment. | That is what it is to the person receiving it. |
+| 46 | The template's event history is not shown. Its three stages with times are. | The list made the template panel cluttered (team feedback). |
+| 47 | "Behind the draft" is one number per language, shown on its tab, and one small marker per step. Only languages the flow has been started in count, and the count is the same one Review uses. | The minimum that shows where translation has fallen behind without opening anything. |
+| 48 | Translate lives in the language bar, and its dialog leads with one action: auto-translate everything untranslated. | The button belongs with what it acts on; most people open the dialog for that one thing. |
 
 ## Declined for now
 

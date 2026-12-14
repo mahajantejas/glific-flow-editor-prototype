@@ -193,6 +193,7 @@ All of these are scripted. None calls a model.
 | `askFlowAssistant(text, { flow, lang })` | One of five scripted replies chosen by keywords in the request: build the next part (six steps as edit operations, plus a "needs you" list), check the flow (the Issues list), explain the flow (plain-words summary), translate (asks the editor to fill a language), or a fallback | A Glific AI call that receives the request and the flow, and returns text plus edit operations |
 | `askStepAssistant(question, step, assets)` | An answer built from the step's own definition and what is filled in so far. `write: true` means "next, ask what the message should say" | A Glific AI call with the open step as context |
 | `draftMessages(intent)` | Three wordings of a message built from the user's sentence | A Glific AI call for message drafting |
+| `draftTemplates(intent)` | Three template wordings built from the user's sentence, each with numbered variables, an example value for each, and sometimes quick replies or a footer (`TemplateDraft`) | A Glific AI call for template drafting. The reply must already satisfy the checks in `common/Templates.ts` (no variable first or last, examples for every variable) |
 | `translateTexts(texts, lang)` | Each text prefixed with `[Language]`, apart from a few Hindi words | The `AUTO_TRANSLATE_FLOW` mutation, or a per-text translation call |
 | `suggestFix(issue, flow)` | For two kinds of issue, edit operations that repair it, with an explanation | A Glific AI call that proposes a repair for a validation issue |
 

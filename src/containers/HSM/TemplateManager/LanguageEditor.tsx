@@ -36,7 +36,7 @@ export function LanguageEditor({ name, lang, preset, onDone, onBack }: { name: s
   const vars = Array.from({ length: varCount(t.body) }, (_, i) => `{{${i + 1}}}`);
   const fixed = [
     vars.length > 1 ? i18next.t('The variables {{list}} and their example values', { list: vars.join(' ') }) : vars.length ? i18next.t('The variable {{list}} and its example value', { list: vars[0] }) : '',
-    t.header && t.header.kind !== 'Text' ? i18next.t('The {{kind}} in the header', { kind: t.header.kind.toLowerCase() }) : '',
+    t.header && t.header.kind !== 'Text' ? i18next.t('The attached {{kind}}', { kind: t.header.kind.toLowerCase() }) : '',
     t.buttons.some((b) => b.kind === 'url') ? i18next.t('The website link') : '',
     t.buttons.some((b) => b.kind === 'phone') ? i18next.t('The phone number') : '',
     t.buttons.some((b) => b.kind === 'form') ? i18next.t('The form the button opens (translate the form itself where forms are managed)') : '',
@@ -78,7 +78,7 @@ export function LanguageEditor({ name, lang, preset, onDone, onBack }: { name: s
           </div>
         </div>
 
-        {need.header && <Pair label={i18next.t('Header')} original={t.header!.text || ''}><input className="fld" maxLength={LIMITS.header} value={l.header || ''} onChange={(e) => set({ header: e.target.value })} data-testid="tpl-lang-header" /></Pair>}
+        {need.header && <Pair label={i18next.t('Title')} original={t.header!.text || ''}><input className="fld" maxLength={LIMITS.header} value={l.header || ''} onChange={(e) => set({ header: e.target.value })} data-testid="tpl-lang-header" /></Pair>}
         {need.body ? (
           <Pair label={i18next.t('Body')} original={t.body}>
             <textarea className="fld" rows={Math.max(4, Math.ceil(t.body.length / 45))} value={l.body} onChange={(e) => set({ body: e.target.value })} data-testid="tpl-lang-body" />

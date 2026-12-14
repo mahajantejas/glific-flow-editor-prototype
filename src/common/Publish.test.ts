@@ -5,6 +5,7 @@ import { seedAssets } from '../fixtures/assets';
 import { enrolmentFlow } from '../fixtures/enrolment';
 import { webClinicFlow } from '../fixtures/webClinic';
 import { fromGlific, toGlific } from '../services/GlificFlowJson';
+import { behindOf, langsStarted, staleKeys } from './FlowEngine';
 import { clone, makeNode, type Flow } from './FlowModel';
 import { check, checkFlow, diffFlows, endings, findingSig, goBack, groupFindings, ignoredOf, keywordsOf, livePlan, MustFixOpen, mustFixOf, openAsDraft, publishAsLive, publishAsTest, replyPaths, runScenario, sameAsTest, settled, strandedBy, summaryLine, testKeywordOf, worthALookOf, type FlowState } from './Publish';
 
@@ -255,5 +256,28 @@ describe('scenarios for the AI test', () => {
     const results = replyPaths(flow, assets).map((p) => runScenario(flow, assets, p).result);
     expect(results).toContain('pass');
     expect(results).toContain('fail');
+  });
+});
+
+describe('how far a language is behind the draft', () => {
+  const flow = enrolmentFlow('ready');
+  it('counts texts with no translation, per language and per step, the way Review does', () => {
+    expect(behindOf(flow, 'Hindi')).toMatchObject({ missing: 0, stale: 0 });
+    expect(behindOf(flow, 'Marathi').missing).toBe(2);
+    const step = flow.nodes.find((n) => behindOf(flow, 'Marathi', n.id).missing)!;
+    expect(behindOf(flow, 'Marathi', step.id)).toMatchObject({ missing: 1, stale: 0 });
+    expect(behindOf(flow, 'Hindi', step.id).missing).toBe(0);
+  });
+  it('counts a translation as out of date once its default text has changed', () => {
+    const f = clone(flow);
+    const n = f.nodes.find((x) => x.type === 'send_msg' && x.config.text && !x.config.useTemplate)!;
+    f.i18nSrc = { Hindi: { [`${n.id}.text`]: n.config.text } };
+    n.config.text += ' Please reply today.';
+    expect(staleKeys(f, 'Hindi', n.id)).toEqual([`${n.id}.text`]);
+    expect(behindOf(f, 'Hindi')).toMatchObject({ missing: 0, stale: 1 });
+  });
+  it('leaves out a language nobody has started', () => {
+    expect(langsStarted(flow).sort()).toEqual(['Hindi', 'Marathi']);
+    expect(langsStarted({ ...flow, i18n: { Hindi: {}, Punjabi: {} } })).toEqual([]);
   });
 });

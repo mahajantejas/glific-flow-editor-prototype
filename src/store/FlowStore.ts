@@ -72,6 +72,8 @@ type State = {
   /** Bumped to bring a block of the Review panel into view. */
   reviewFocus: { block: 'top' | 'ai' | 'publish' | 'test'; tick: number };
   askTick: number; // bumped to move the cursor into the assistant's box
+  /** The template application form is open and Glific AI is drafting its wording. */
+  tplDrafting: boolean;
   assets: Assets;
   chat: ChatMsg[];
   focusTick: number;
@@ -200,6 +202,7 @@ export const useStore = create<State>((set, get) => ({
   side: 'assistant',
   reviewFocus: { block: 'top', tick: 0 },
   askTick: 0,
+  tplDrafting: false,
   assets: emptyAssets(),
   chat: [],
   focusTick: 0,
