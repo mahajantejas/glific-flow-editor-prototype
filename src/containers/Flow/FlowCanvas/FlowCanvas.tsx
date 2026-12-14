@@ -8,8 +8,7 @@ import { changedSteps } from '../../../services/Journey';
 import { DEFS, msgType, nextSteps, nodeColor } from '../../../common/StepRegistry';
 import { editorBridge } from '../FlowAssistant/FlowAssistant';
 import { VarChip } from '../NodeEditor/NodeEditor';
-import { RevisionList } from '../FlowPanels/FlowPanels';
-import { Drop, Icon, NodePicker, Pop } from '../../../components/UI/UI';
+import { Drop, Icon, NodePicker } from '../../../components/UI/UI';
 import { SavedInfoText } from '../../../components/UI/SavedInfo';
 import { DeleteUsedStep } from './DeleteUsedStep';
 
@@ -195,10 +194,8 @@ function Inner() {
   const [hoverEdge, setHoverEdge] = useState<string | null>(null);
   const [pickedEdge, setPickedEdge] = useState<string | null>(null); // clicked: stays highlighted until removed or deselected
   const [multi, setMulti] = useState<string[]>([]);
-  const [revs, setRevs] = useState(false);
   const editingId = useStore((s) => s.editing?.id);
   const side = useStore((s) => s.side);
-  const revCount = useStore((s) => s.revisions.length);
   const highlight = useStore((s) => s.highlight);
   const editable = useStore(canEdit);
   const changed = useStore((s) => changedSteps(s));
@@ -423,11 +420,6 @@ function Inner() {
             <span className="mx-1 h-4 w-px bg-line" />
             <button className="ib !w-auto gap-1 px-2 text-[12px]" onClick={doCopy} data-testid="copy"><Icon name="Copy" size={14} />{t('Copy')}</button>
             <button className="ib !w-auto gap-1 px-2 text-[12px] disabled:opacity-40" disabled={!clip} onClick={doPaste} data-testid="paste"><Icon name="ClipboardPaste" size={14} />{t('Paste')}{clip ? ` (${clip})` : ''}</button>
-            <span className="mx-1 h-4 w-px bg-line" />
-            <div className="relative">
-              <button className={`ib !w-auto gap-1 px-2 text-[12px] ${revs ? '!bg-hover !text-brand' : ''}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => setRevs(!revs)} aria-expanded={revs} data-testid="revisions-btn"><Icon name="History" size={14} />{t('Draft history')}{revCount > 0 && <span className="rounded-full bg-line/80 px-1.5 text-[10.5px] leading-[15px] text-ink/70">{revCount}</span>}</button>
-              <Pop open={revs} onClose={() => setRevs(false)} className="nowheel top-full right-0 mt-2 w-[320px]"><RevisionList /></Pop>
-            </div>
             <span className="mx-1 h-4 w-px bg-line" />
             <span className="px-1.5 text-[12px] text-mute" data-tip={t('Drag on empty canvas to select several steps. Two fingers, or Space + drag, move the canvas. Pinch, or ⌘ / Ctrl + scroll, to zoom.')}>{Math.round(zoom * 100)}%</span>
           </div>

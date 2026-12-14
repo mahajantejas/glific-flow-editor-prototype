@@ -47,9 +47,11 @@ implementation brief "Publish journey v2". Where the two differ on labels, the b
   changed since; otherwise the checked draft under the next number. The first time only, it asks for keywords
   (checked as typed) and how the flow behaves. If people are in the flow it says how many, and how many are at
   a step that was removed. Afterwards: "Version 4 is live. Share it with your users." with copy link, QR code
-  and send to a collection.
+  and send to a collection. The same share actions stay in the Review panel under "Live version", right
+  below the publish buttons, so "Publish" in the action bar always leads to them.
 - **Version history** (a panel opened from the action bar). Live and Test version pinned, then Draft, then
-  earlier versions newest first. View (read-only on the canvas, with "Back to draft"), Open as draft,
+  earlier versions newest first. The Draft card also lists every change made to the draft, with Restore;
+  there is no separate draft history. View (read-only on the canvas, with "Back to draft"), Open as draft,
   Go back to this version, Share, Copy test link, Publish as live version.
 - **Test keyword.** `test_` + the first keyword (no keyword: `test_` + the flow name in lower case with
   underscores). It is listed under "All keywords" marked "Test" and follows the test link switch.

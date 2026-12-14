@@ -105,7 +105,7 @@ export function PublishTestSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Copy link, Download QR code, Send to a collection. Shown right after a version goes live, and kept under "Share and start". */
-function ShareActions() {
+export function ShareActions({ stacked }: { stacked?: boolean } = {}) {
   const { pub, fs } = useJourney();
   const assets = useStore((s) => s.assets);
   const notify = useStore((s) => s.notify);
@@ -136,7 +136,7 @@ function ShareActions() {
   return (
     <div data-testid="share-actions">
       {!kw && <p className="mb-3 rounded-xl border border-[#f0cf9a] bg-[#fdf3e3] px-3 py-2 text-[13px] text-[#92400e]" data-testid="no-keyword">{t('This flow has no keyword, so there is no link or QR code for it. Start it by sending it to a collection.')}</p>}
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className={`grid gap-2 ${stacked ? '' : 'sm:grid-cols-3'}`}>
         {card('copy', 'Link', t('Copy link'), kw ? opens : t('Needs a keyword'), () => { navigator.clipboard?.writeText(link).catch(() => {}); setDone(t('Link copied.')); }, !kw)}
         {card('qr', 'QrCode', t('Download QR code'), kw ? t('For posters and handouts') : t('Needs a keyword'), () => setMode('qr'), !kw)}
         {card('send', 'Send', t('Send to a collection'), t('Start the flow for a group of people now'), () => setMode('send'))}

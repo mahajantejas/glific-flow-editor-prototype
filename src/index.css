@@ -100,3 +100,18 @@ body.tpl-open [data-testid='editor'] { visibility: hidden; }
 .btn-main:focus-visible, .btn-quiet:focus-visible, .btn-plain:focus-visible, .pill:focus-visible, .row-btn:focus-visible, .opt-card:focus-visible { outline: 3px solid #119656; outline-offset: 2px; }
 .pill { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 0 14px 0 11px; font-size: 13px; font-weight: 600; border: 1.5px solid; cursor: pointer; white-space: nowrap; }
 .pill.sm { min-height: 26px; padding: 0 10px 0 8px; font-size: 12px; cursor: default; }
+.pill.red { background: #fdecec; color: #b42318; border-color: #f0b4ae; }
+.pill.green { background: #e3f3ea; color: #0b5c34; border-color: #a9d8bf; }
+.pill.amber { background: #fdf3e3; color: #92400e; border-color: #f0cf9a; }
+.pill.solid { background: #0c7742; color: #fff; border-color: #0c7742; }
+.pill.grey { background: #eef0ee; color: #4b5563; border-color: #cfd4d0; }
+.row-btn { min-height: 44px; width: 100%; display: flex; align-items: flex-start; gap: 8px; text-align: left; border-radius: 10px; padding: 8px; cursor: pointer; }
+.row-btn:hover { background: #f3f7f4; }
+.opt-card { min-height: 44px; display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1.5px solid #e0e0e0; border-radius: 12px; background: #fff; padding: 10px 12px; cursor: pointer; }
+.opt-card[aria-checked="true"], .opt-card[aria-pressed="true"] { border-color: #0c7742; background: #f1f8f4; box-shadow: inset 0 0 0 1px #0c7742; }
+.card { background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; }
+/* a step a Review row points at, and a step that differs from the version the draft started from */
+.react-flow__node.mark-must_fix > div { outline: 3px solid #b42318; outline-offset: 3px; }
+.react-flow__node.mark-worth_a_look > div, .react-flow__node.mark-changed > div { outline: 3px solid #d97706; outline-offset: 3px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin .9s linear infinite; }

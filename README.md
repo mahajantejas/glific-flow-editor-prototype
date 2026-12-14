@@ -106,7 +106,7 @@ CONTRIBUTING.md         Branches, reviews, tags, publishing
 | Action bar, publish as test version, publish as live version, version history | `containers/Flow/Publish`, `common/Publish.ts` | Ready to port | Draft, test version, live. Backend behind them is mocked in `api/publish.ts`. [spec](docs/specs/publish-journey.md) |
 | AI test of a draft | `containers/Flow/FlowAssistant`, `services/Journey.ts` | Interaction reference only | Scripted: four scenarios, three suggestions; never changes the flow |
 | Flows list | `containers/FlowList` | Interaction reference only | Rows are sample data |
-| Draft history | `FlowPanels` | Interaction reference only | Kept in the browser, not saved revisions |
+| Changes to the draft (inside Version history) | `FlowPanels`, `Publish/VersionHistory.tsx` | Interaction reference only | Kept in the browser, not saved revisions |
 | Flow settings | `FlowPanels` | Ready to port | Keyword clash check uses three sample words |
 | Import and export dialogs | `FlowPanels`, `services/GlificFlowJson.ts` | Ready to port | [spec](docs/specs/import-export.md) |
 | Glific flow JSON converter | `services/GlificFlowJson.ts` | Interaction reference only | See "Flow data" below for what it does not cover |

@@ -7,28 +7,26 @@ import { autoTranslate } from '../FlowAssistant/FlowAssistant';
 import { KeywordInput } from '../Publish/PublishSheets';
 import { translatables } from '../NodeEditor/NodeEditor';
 import { canEdit, freshJourney, useStore } from '../../../store/FlowStore';
-import { Button, Check, Chip, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
+import { Button, Check, Dialog, Icon, Row, Sel } from '../../../components/UI/UI';
 
+/** Each change to the draft, newest first, with a way back to it. Shown inside the Draft card of Version history. */
 export function RevisionList({ onRestore }: { onRestore?: () => void }) {
   const revs = useStore((s) => s.revisions);
   const restore = useStore((s) => s.restore);
+  const editable = useStore(canEdit);
+  if (!revs.length) return <p className="text-[12.5px] text-mute" data-testid="revisions">{t('No changes in this session yet.')}</p>;
   return (
-    <div data-testid="revisions">
-      <div className="mb-1 flex items-center gap-1.5 px-1 text-[13px] font-semibold"><Icon name="History" size={14} />{t('Draft history')}</div>
-      <div className="hlp mb-2 !mt-0 px-1">{t('Every change to the draft is saved with what changed and who made it. Versions that went live are under Version history.')}</div>
-      {!revs.length && <div className="px-1 pb-1 text-[12.5px] text-mute">{t('No changes in this session yet.')}</div>}
-      <div className="max-h-72 overflow-auto pr-0.5">
-        {revs.map((r, i) => (
-          <div key={r.id} className="mb-1.5 flex items-center gap-2 rounded-lg border border-line p-2 text-[12.5px]">
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{r.label}</div>
-              <div className="text-[11px] text-mute">{new Date(r.at).toLocaleTimeString()} · {r.label.startsWith('AI') ? t('Assistant') : r.by} · {t('{{n}} steps', { n: r.flow.nodes.length })}</div>
-            </div>
-            {i === 0 ? <Chip size="sm" color="success" variant="soft">{t('current')}</Chip> : <button className="text-[12px] font-medium text-brand" onClick={() => { restore(r); onRestore?.(); }}>{t('Restore')}</button>}
+    <ol className="max-h-72 overflow-auto" data-testid="revisions">
+      {revs.map((r, i) => (
+        <li key={r.id} className="flex min-h-11 items-center gap-2 border-t border-line py-1 text-[12.5px] first:border-t-0">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium">{r.label}</div>
+            <div className="text-[11.5px] text-mute">{new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {r.label.startsWith('AI') ? t('Assistant') : r.by} · {t('{{n}} steps', { n: r.flow.nodes.length })}</div>
           </div>
-        ))}
-      </div>
-    </div>
+          {i === 0 ? <span className="px-2 text-[12px] font-medium text-[#0b5c34]">{t('Current')}</span> : <button className="btn-plain" disabled={!editable} onClick={() => { restore(r); onRestore?.(); }} data-testid="revision-restore">{t('Restore')}</button>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
