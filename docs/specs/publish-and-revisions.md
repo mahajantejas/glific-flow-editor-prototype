@@ -5,7 +5,7 @@ Going live, status and versions moved to [publish-journey.md](publish-journey.md
 **Code.** `src/containers/Flow/FlowPanels/FlowPanels.tsx`.
 
 ## Behaviour
-- **Draft history** (canvas toolbar, was "Revisions"): each change to the draft with time and author; Restore
+- **Changes to this draft** (inside the Draft card of Version history; was the "Draft history" toolbar button): each change to the draft with time and author; Restore
   brings one back as a new change. Undo and this history survive a reload. Versions that went live are under
   More → Version history.
 - **Flow settings** (click the flow name): name, keywords (checked against other live flows as you type),

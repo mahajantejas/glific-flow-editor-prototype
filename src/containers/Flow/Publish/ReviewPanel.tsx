@@ -8,7 +8,7 @@ import { Icon } from '../../../components/UI/UI';
 import { groupFindings, ignoredOf, livePlan, sameAsTest, worthALookOf, type FindingRow } from '../../../common/Publish';
 import { bringBack, ignoreFindings, openReview, openTestLink, runAiTest, showFinding, showFirstMustFix, switchTestLink } from '../../../services/Journey';
 import { useStore } from '../../../store/FlowStore';
-import { SampleQr } from './PublishSheets';
+import { SampleQr, ShareActions } from './PublishSheets';
 import { ago, clockTime, useJourney } from './useJourney';
 
 const LEVEL = {
@@ -150,6 +150,19 @@ function Publish({ innerRef }: { innerRef: React.Ref<HTMLElement> }) {
   );
 }
 
+/** The live version, with the ways to share it, so they are one press on "Publish" away. */
+function LiveVersion() {
+  const { fs } = useJourney();
+  const v = fs.liveVersion!;
+  return (
+    <Block title={t('Live version')} testid="live-version-block">
+      <p className="mb-2 text-[13px]" data-testid="live-version-line"><span className="font-semibold">{t('Version {{n}} is live', { n: v.number })}</span> · {t('published {{when}}', { when: ago(v.madeLiveAt!) })}</p>
+      <p className="lbl">{t('Share it with your users')}</p>
+      <ShareActions stacked />
+    </Block>
+  );
+}
+
 /** The test version's link: a drafted message to copy, a QR code, and the switch that turns the link on and off. */
 function TestVersion({ innerRef }: { innerRef: React.Ref<HTMLElement> }) {
   const { fs } = useJourney();
@@ -223,6 +236,7 @@ export function ReviewPanel() {
         <Checks onNudge={() => openReview('ai')} />
         <AiTest innerRef={blocks.ai} />
         <Publish innerRef={blocks.publish} />
+        {fs.liveVersion && <LiveVersion />}
         {fs.testVersion && <TestVersion innerRef={blocks.test} />}
       </div>
     </aside>
